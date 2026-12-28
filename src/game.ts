@@ -58,7 +58,15 @@ function treasureCoins(money: string[], silverBonus: number) {
   );
 }
 
-// Keep the shortest payment at each reachable total below the target.
+function preferPayment(plan: string[], previous?: string[]) {
+  if (!previous) return true;
+  if (plan.length !== previous.length) return plan.length < previous.length;
+  const tokens = (names: string[]) =>
+    names.filter((n) => n === "Jade Cup").length;
+  return tokens(plan) > tokens(previous);
+}
+
+// Keep the best payment at each reachable total below the target.
 // Group equal treasures so the first Silver always includes every Merchant.
 export function payment(
   money: string[],
@@ -80,15 +88,14 @@ export function payment(
         if (total >= needed) {
           if (
             total < bestTotal ||
-            (total === bestTotal && best && plan.length < best.length)
+            (total === bestTotal && preferPayment(plan, best))
           ) {
             bestTotal = total;
             best = plan;
           }
           break;
         }
-        const previous = plans.get(total);
-        if (!previous || plan.length < previous.length) plans.set(total, plan);
+        if (preferPayment(plan, plans.get(total))) plans.set(total, plan);
       }
     }
   }
@@ -515,7 +522,12 @@ export class Game {
         const affordable = this.affordable(money);
         // Include free purchases. If nobody can act for a full circuit,
         // yield control instead of spinning forever on a stalled table.
-        if (!affordable.length && autoPasses < this.players.length) {
+        const canScore = !bought && money.includes("Jade Cup");
+        if (
+          !affordable.length &&
+          !canScore &&
+          autoPasses < this.players.length
+        ) {
           autoPasses++;
           break;
         }

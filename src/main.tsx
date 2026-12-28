@@ -1003,6 +1003,8 @@ function Board({
                 choices.supply.size === 0 ? (
                   q.kind === "action" ? (
                     "Tap an Action in your hand to play it"
+                  ) : q.options.includes("Play Jade Cup") ? (
+                    "Play Jade Cup for a VP token or end your turn"
                   ) : (
                     "No affordable cards · End your turn"
                   )
@@ -1453,9 +1455,10 @@ function App() {
             </p>
             <p>
               Your turn ends automatically after your last buy or when you can’t
-              afford any available cards. Tap <b>End turn</b> to finish early.
-              Cleanup discards your hand and played cards and draws five more.
-              You can’t undo a purchase that ends your turn.
+              afford any available cards, unless you can still play Jade Cup for
+              a VP token. Tap <b>End turn</b> to finish early. Cleanup discards
+              your hand and played cards and draws five more. You can’t undo a
+              purchase that ends your turn.
             </p>
             <h3>
               <Shield />

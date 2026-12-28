@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Game, owned, score } from "../src/game.ts";
+import { Game, owned, payment, score } from "../src/game.ts";
 import { presets, tides, cards } from "../src/cards.ts";
 import { botMove } from "../src/bot.ts";
 import { coinTotals } from "../src/turns.ts";
@@ -138,6 +138,40 @@ test("tokens count once, stay public, undo with a purchase and never appear as p
   move("Silk Bale");
   move("End turn", true);
   assert.equal(g.recaps[0].tokens, 2);
+});
+test("automatic payment prefers more Jade Cups when price and card count tie", () => {
+  for (const hand of [
+    ["Silver", "Jade Cup"],
+    ["Jade Cup", "Silver"],
+  ]) {
+    const { p, move } = deal(hand);
+    move("Estate");
+    assert.equal(p.tokens, 1);
+  }
+  assert.deepEqual(payment(["Silver", "Jade Cup", "Jade Cup", "Gold"], 7, 0), [
+    "Jade Cup",
+    "Jade Cup",
+    "Gold",
+  ]);
+  assert.deepEqual(payment(["Jade Cup", "Copper"], 1, 0), ["Copper"]);
+  assert.deepEqual(payment(["Jade Cup", "Copper", "Gold"], 3, 0), ["Gold"]);
+  assert.deepEqual(payment(["Silver", "Jade Cup"], 3, 1), ["Silver"]);
+});
+test("a Jade Cup can still score after a gain empties the last affordable pile", () => {
+  const { g, p, move } = deal(
+    ["Workshop", "Jade Cup"],
+    [],
+    ["Workshop", "Jade Cup"],
+  );
+  g.supply.Copper = g.supply.Curse = 0;
+  g.supply.Estate = 1;
+  move("Workshop");
+  move("Estate");
+  assert.equal(g.prompt?.kind, "buy");
+  assert.ok(g.prompt?.options.includes("Play Jade Cup"));
+  move("Play Jade Cup");
+  assert.equal(p.tokens, 1);
+  assert.ok(g.winners.length);
 });
 test("Sunspire is only present with Golden Age, and the final one ends the game", () => {
   const sea = deal(["Gold"], [], presets["Lantern Harbor"]).g;
