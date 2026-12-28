@@ -160,6 +160,60 @@ test("victory points include all zones, Gardens, Duke, hybrid cards and curses",
   });
   assert.equal(score(p), 13);
 });
+test("inspected cards still score until trashed, including during reordering", () => {
+  for (const trash of [false, true]) {
+    const g = fixture();
+    const p = g.players[1];
+    p.hand = ["Sentry"];
+    p.deck = ["Copper", "Province", "Estate"];
+    move(g, "End turn");
+    move(g, "Sentry");
+    assert.equal(g.view(1).players[1].vp, 7);
+    assert.equal(g.view(0).players[1].vp, null);
+    assert.equal(g.view(0).prompt, null);
+    move(g, trash ? "Trash" : "Keep");
+    assert.equal(g.view(1).players[1].vp, trash ? 1 : 7);
+    move(g, "Keep");
+    if (!trash) {
+      assert.equal(g.prompt?.kind, "order");
+      assert.equal(g.view(1).players[1].vp, 7);
+      move(g, "Estate");
+    }
+    assert.deepEqual(p.deck, trash ? ["Estate"] : ["Estate", "Province"]);
+    assert.equal(score(p), trash ? 1 : 7);
+  }
+});
+test("Library keeps set-aside cards owned but out of the draw pile", () => {
+  const g = fixture();
+  const p = g.players[1];
+  p.hand = ["Library"];
+  p.deck = ["Mill", "Nobles"];
+  move(g, "End turn");
+  move(g, "Library");
+  move(g, "Set aside");
+  assert.equal(g.prompt?.context, "Nobles");
+  assert.equal(score(p), 3);
+  assert.deepEqual(p.discard, []);
+  move(g, "Keep");
+  assert.deepEqual(p.hand, ["Nobles"]);
+  assert.deepEqual(p.discard, ["Mill"]);
+  assert.deepEqual(p.aside, []);
+  assert.equal(score(p), 3);
+});
+test("Bandit changes the defender's VP only after they choose a Treasure to trash", () => {
+  const g = fixture();
+  g.players[1].hand = ["Bandit"];
+  move(g, "End turn");
+  const defender = g.players[0];
+  defender.deck = ["Harem", "Strongbox"];
+  const before = score(defender);
+  move(g, "Bandit");
+  assert.equal(g.view(0).players[0].vp, before);
+  move(g, "Strongbox");
+  assert.equal(score(defender), before - 1);
+  assert.equal(defender.discard.at(-1), "Harem");
+  assert.deepEqual(defender.aside, []);
+});
 test("AI plays full games across presets and mixed Kingdoms without losing cards", () => {
   let seed = 127;
   const random = Math.random;
@@ -178,10 +232,12 @@ test("AI plays full games across presets and mixed Kingdoms without losing cards
           ...Object.entries(g.supply).flatMap(([c, n]) => Array(n).fill(c)),
         ].sort();
       const before = inventory();
-      while (g.prompt && g.revision < 3000)
+      while (g.prompt && g.revision < 3000) {
         assert.ok(g.move(g.prompt.seat, g.revision, botMove(g), true));
+        assert.deepEqual(inventory(), before, g.prompt?.source);
+      }
       assert.ok(g.winners.length > 0);
-      assert.deepEqual(inventory(), before);
+      assert.ok(g.players.every((p) => !p.aside.length));
     }
   } finally {
     Math.random = random;

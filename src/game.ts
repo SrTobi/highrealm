@@ -8,6 +8,8 @@ export type Player = {
   deck: string[];
   discard: string[];
   played: string[];
+  // Still owned while an effect waits for a decision, but unavailable to draw.
+  aside: string[];
   pending: string[];
   tokens: number;
   turns: number;
@@ -23,7 +25,7 @@ export type Prompt = {
 type Steps<T = void> = Generator<Prompt, T, string>;
 
 export function owned(p: Player) {
-  return [...p.hand, ...p.discard, ...p.deck, ...p.played];
+  return [...p.hand, ...p.discard, ...p.deck, ...p.played, ...p.aside];
 }
 export function score(p: Player) {
   const list = owned(p);
@@ -187,6 +189,7 @@ export class Game {
         hand: [],
         discard: [],
         played: [],
+        aside: [],
         pending: [],
         tokens: 0,
         turns: 0,
@@ -591,7 +594,8 @@ export class Game {
     }
     return blocked;
   }
-  *reorder(p: Player, c: string, list: string[]): Steps {
+  *reorder(p: Player, c: string): Steps {
+    const list = [...p.aside];
     const ordered: string[] = [];
     while (list.length > 1) {
       const t = yield* this.ask(
@@ -605,6 +609,7 @@ export class Game {
       ordered.push(t);
     }
     p.deck.unshift(...ordered, ...list);
+    p.aside.length = 0;
   }
   *play(c: string, replay = false): Steps<boolean> {
     const p = this.current,
@@ -827,6 +832,7 @@ export class Game {
         this.gain(p, "Gold");
         for (const q of targets) {
           const list = this.take(q, 2);
+          q.aside = list;
           this.note(
             q.name + " showed " + (list.join(", ") || "no cards") + ".",
             ...list,
@@ -841,7 +847,7 @@ export class Game {
             this.trash.push(t);
             this.note(q.name + " trashed " + t + ".", t);
           }
-          this.discard(q, c, ...list);
+          this.discard(q, c, ...q.aside.splice(0));
         }
         break;
       case "Master Builder":
@@ -873,7 +879,6 @@ export class Game {
           h,
         );
         if (t) {
-          remove(h, t);
           const pos =
             c === "Secret Passage"
               ? Number(
@@ -887,6 +892,7 @@ export class Game {
                   ),
                 )
               : 0;
+          remove(h, t);
           p.deck.splice(pos, 0, t);
         }
         break;
@@ -955,8 +961,8 @@ export class Game {
         break;
       }
       case "Sentry": {
-        const list = this.take(p, 2),
-          keep: string[] = [];
+        const list = this.take(p, 2);
+        p.aside = [...list];
         for (const t of list) {
           const v = yield* choose(
             "inspect",
@@ -964,20 +970,21 @@ export class Game {
             ["Keep", "Discard", "Trash"],
             t,
           );
+          if (v === "Keep") continue;
+          remove(p.aside, t);
           if (v === "Trash") {
             this.trash.push(t);
             this.note(p.name + " trashed " + t + ".", t);
-          } else if (v === "Discard") this.discard(p, c, t);
-          else keep.push(t);
+          } else this.discard(p, c, t);
         }
-        yield* this.reorder(p, c, keep);
+        yield* this.reorder(p, c);
         break;
       }
       case "Library": {
-        const aside: string[] = [];
         while (h.length < 7) {
           const t = this.take(p, 1)[0];
           if (!t) break;
+          p.aside.push(t);
           if (
             action(t) &&
             (yield* choose(
@@ -987,10 +994,10 @@ export class Game {
               t,
             )) === "Set aside"
           )
-            aside.push(t);
-          else h.push(t);
+            continue;
+          h.push(p.aside.pop()!);
         }
-        this.discard(p, c, ...aside);
+        this.discard(p, c, ...p.aside.splice(0));
         break;
       }
       case "Throne Room": {
@@ -1204,9 +1211,9 @@ export class Game {
           p.name + " revealed " + (list.join(", ") || "nothing") + ".",
           ...list,
         );
-        const rest: string[] = [];
-        for (const t of list) (victory(t) || t === "Curse" ? h : rest).push(t);
-        yield* this.reorder(p, c, rest);
+        for (const t of list)
+          (victory(t) || t === "Curse" ? h : p.aside).push(t);
+        yield* this.reorder(p, c);
         break;
       }
       case "Swindler":
