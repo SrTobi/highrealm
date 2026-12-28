@@ -49,7 +49,7 @@ import "@fontsource/inter/latin-600.css";
 
 import "./style.css";
 import { CardFace, Tile } from "./CardFace.tsx";
-import { boardChoices } from "./turns.ts";
+import { boardChoices, handForDisplay } from "./turns.ts";
 import { TurnPopup, RecapContent } from "./Recap.tsx";
 import "./turns.css";
 import { useCardMotion } from "./motion.ts";
@@ -604,6 +604,7 @@ function Board({
     player = r.players[g.waiting ?? g.turn];
   const [dismissed, dismiss] = useState(0);
   const [inspectMode, setInspectMode] = useState(false);
+  const visibleHand = handForDisplay(g.hand);
   const last = g.recaps[0];
   const choices = boardChoices(q, g.hand, Object.keys(g.supply));
   const popup = last && last.id > dismissed;
@@ -909,7 +910,7 @@ function Board({
         </div>
         <div className="hand-strip">
           <div className="hand">
-            {g.hand.map((n, i) => (
+            {visibleHand.map((n, i) => (
               <Tile
                 key={i}
                 name={n}
@@ -1255,12 +1256,13 @@ function App() {
               <Zap />1 · Actions
             </h3>
             <p>
-              You start with one action. Tap a highlighted Action in your hand
-              to play it. Some cards let you draw, play more Actions or affect
-              other players. A pink banner tells you when to discard. Tap a card
-              marked <b>Discard</b> to send it to the discard pile. For optional
-              discards, tap <b>Done</b> when you’re finished. Use the magnifier
-              to inspect a card safely.
+              Your hand groups Actions, Treasures, Victory cards and Curses in
+              that order. You start with one action. Tap a highlighted Action in
+              your hand to play it. Some cards let you draw, play more Actions
+              or affect other players. A pink banner tells you when to discard.
+              Tap a card marked <b>Discard</b> to send it to the discard pile.
+              For optional discards, tap <b>Done</b> when you’re finished. Use
+              the magnifier to inspect a card safely.
             </p>
             <h3>
               <Coins />2 · Buy

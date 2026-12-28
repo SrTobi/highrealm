@@ -2,11 +2,43 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Game, type Prompt } from "../src/game.ts";
 import { presets } from "../src/cards.ts";
-import { boardChoices } from "../src/turns.ts";
+import { boardChoices, handForDisplay } from "../src/turns.ts";
 
 function prompt(kind: string, source: string, options: string[]): Prompt {
   return { kind, source, options, seat: 0, context: "", title: "" };
 }
+
+test("display groups duplicates and keeps dual types playable without changing the engine hand", () => {
+  const hand = Object.freeze([
+    "Copper",
+    "Mill",
+    "Estate",
+    "Silver",
+    "Curse",
+    "Village",
+    "Harem",
+    "Copper",
+    "Gold",
+    "Duchy",
+    "Mill",
+  ]);
+  const playable = [
+    "Mill",
+    "Mill",
+    "Village",
+    "Gold",
+    "Harem",
+    "Silver",
+    "Copper",
+    "Copper",
+  ];
+  assert.deepEqual(handForDisplay(hand), [
+    ...playable,
+    "Duchy",
+    "Estate",
+    "Curse",
+  ]);
+});
 
 test("on-board decisions only offer commands valid in that zone", () => {
   const hand = ["Copper", "Estate", "Copper", "Moat", "Silver"];

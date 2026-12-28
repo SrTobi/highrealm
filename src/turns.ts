@@ -1,3 +1,4 @@
+import { cards, is } from "./cards.ts";
 import type { Prompt } from "./game.ts";
 
 export type Recap = {
@@ -7,6 +8,24 @@ export type Recap = {
   played: string[];
   bought: string[];
 };
+
+function handGroup(name: string) {
+  if (is(name, "Action")) return 0;
+  if (is(name, "Treasure")) return 1;
+  if (is(name, "Victory")) return 2;
+  return 3;
+}
+
+export function handForDisplay(hand: readonly string[]) {
+  return [...hand].sort((a, b) => {
+    const group = handGroup(a);
+    return (
+      group - handGroup(b) ||
+      (group === 1 ? cards[b].coins - cards[a].coins : 0) ||
+      a.localeCompare(b)
+    );
+  });
+}
 
 // Card names can refer to distinct zones, e.g. Bandit targets revealed
 // Treasures, while Chapel targets the hand.

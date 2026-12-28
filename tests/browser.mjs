@@ -202,6 +202,7 @@ try {
   const before = await active
     .locator(".hand .tile")
     .evaluateAll((tiles) => tiles.map((t) => t.getAttribute("aria-label")));
+  assert.equal(before[0], "Cellar");
   const copper = active.locator(".hand [aria-label=Copper]").first();
   if (before.includes("Copper")) {
     assert.equal(

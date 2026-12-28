@@ -20,7 +20,7 @@ Open [the table](http://localhost:4317). With Node 24 and npm already installed,
 
 Tap a highlighted card in your hand to play it. Tap a highlighted supply pile to buy it immediately. Solid gold borders mean you have enough coins in play. Dashed gold borders mean buying will automatically play Treasures from your hand. The game prefers exact payment, then the fewest cards. Surplus coins and unspent Treasures can fund additional buys. You can also play individual Treasures before your first purchase. Purchased cards move to Discard. Played cards stay in play until cleanup. Select either pile to read its top card. Card animations follow your device’s reduced-motion preference. To read a card without using it, hover over it or select the magnifier and tap the card. Swipe across the Kingdom or your hand on a phone to see more cards.
 
-During Actions, gold borders mark playable Actions. Tap a Treasure to finish Actions and play that Treasure in a single move. **Undo** takes you back to Actions.
+Your hand groups matching cards together, with Actions first, then Treasures (highest coin value first), Victory cards and Curses. During Actions, gold borders mark playable Actions. Tap a Treasure to finish Actions and play that Treasure in a single move. **Undo** takes you back to Actions.
 
 **Undo** reverses your last action (including its choices), Treasure play, skipped action phase or purchase. Purchases return automatically spent Treasures to your hand. You can step back repeatedly until a draw, reveal, attack or another player’s decision gives you new information. Tap **End turn** after your final purchase to commit it and draw your next hand. Bots finish automatically.
 
