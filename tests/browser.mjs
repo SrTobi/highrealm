@@ -199,6 +199,26 @@ try {
     if (await active.locator(".hand [aria-label=Cellar].active").count()) break;
     await active.locator(".basics [aria-label=Copper].active").click();
   }
+  const before = await active
+    .locator(".hand .tile")
+    .evaluateAll((tiles) => tiles.map((t) => t.getAttribute("aria-label")));
+  const copper = active.locator(".hand [aria-label=Copper]").first();
+  if (before.includes("Copper")) {
+    assert.equal(
+      await active.locator(".hand [aria-label=Copper].active").count(),
+      0,
+    );
+    await copper.click();
+    await active.locator('[data-choice="buy"]').waitFor();
+    await undo.click();
+    await active.locator('[data-choice="action"]').waitFor();
+    assert.deepEqual(
+      await active
+        .locator(".hand .tile")
+        .evaluateAll((tiles) => tiles.map((t) => t.getAttribute("aria-label"))),
+      before,
+    );
+  }
   await active.locator(".hand [aria-label=Cellar].active").first().click();
   const banner = active.locator('[data-choice="discard"] .discard-prompt');
   await banner.waitFor();

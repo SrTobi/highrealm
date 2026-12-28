@@ -357,9 +357,15 @@ export class Game {
       while (phase !== "buy" && this.actions && p.hand.some(action)) {
         const c = yield* this.ask(p, "action", "Play an Action", [
           ...p.hand.filter(action),
+          ...p.hand.filter(treasure).map((name) => "Play " + name),
           "Skip actions",
         ]);
         if (c === "Skip actions") break;
+        // Tapping a Treasure can enter the Buy phase in one undoable move.
+        if (c.startsWith("Play ")) {
+          this.playTreasures([c.slice(5)]);
+          break;
+        }
         this.actions--;
         remove(p.hand, c);
         p.played.push(c);

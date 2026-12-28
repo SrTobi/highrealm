@@ -876,7 +876,11 @@ function Board({
               ) : confirm ? (
                 "You still have buying power. End this turn?"
               ) : q?.kind === "action" ? (
-                "Tap an Action in your hand to play it"
+                g.hand.some((n) => choices.inHand.get(n) === "Play " + n) ? (
+                  "Play an Action or tap a Treasure to start buying"
+                ) : (
+                  "Tap an Action in your hand to play it"
+                )
               ) : lastBuy ? (
                 <>Bought {me.top} · Undo or end your turn</>
               ) : q?.kind === "buy" ? (
@@ -910,7 +914,19 @@ function Board({
                 key={i}
                 name={n}
                 discount={g.discount}
-                active={!inspectMode && choices.inHand.has(n)}
+                active={
+                  !inspectMode &&
+                  (q?.kind === "action"
+                    ? choices.inHand.get(n) === n
+                    : choices.inHand.has(n))
+                }
+                shortcut={
+                  !inspectMode &&
+                    q?.kind === "action" &&
+                    choices.inHand.get(n) === "Play " + n
+                    ? "End Actions and play " + n
+                    : undefined
+                }
                 discard={discarding && !inspectMode && choices.inHand.has(n)}
                 onClick={(button) => selectCard(n, "hand", button)}
               />
@@ -1249,6 +1265,10 @@ function App() {
             <h3>
               <Coins />2 · Buy
             </h3>
+            <p>
+              Tap a Treasure to finish your Actions and play that Treasure. You
+              can undo that tap to return to Actions.
+            </p>
             <p>
               Tap a highlighted pile to buy. Solid gold borders mean you have
               enough coins in play. Dashed gold borders mean buying will

@@ -78,6 +78,29 @@ test("skipping actions and playing Treasures can be stepped back before cleanup"
   assert.equal(g.move(0, g.revision, "Undo"), false);
 });
 
+test("a Treasure shortcut respects the Merchant bonus and undoes in one step", () => {
+  const { g, move, state } = turn([
+    "Merchant",
+    "Village",
+    "Silver",
+    "Copper",
+    "Estate",
+  ]);
+  move("Merchant");
+  const initial = state();
+  assert.equal(g.prompt?.kind, "action");
+  assert.equal(g.move(0, g.revision, "Play Estate"), false);
+  assert.equal(g.move(0, g.revision, "Play Gold"), false);
+  move("Play Silver");
+  assert.equal(g.coins, 3);
+  assert.equal(g.prompt?.kind, "buy");
+  // Village is still available to buy, but cannot be played from hand.
+  assert.equal(g.move(0, g.revision, "Play Village"), false);
+  move("Undo");
+  assert.deepEqual(state(), initial);
+  move("Village");
+});
+
 test("a whole action can be undone during or after its nested choices", () => {
   const { g, move, state } = turn([
     "Throne Room",

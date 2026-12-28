@@ -123,12 +123,14 @@ export function Tile({
   active = false,
   fromHand = false,
   discard = false,
+  shortcut,
   ...face
 }: FaceProps & {
   onClick: (button: HTMLButtonElement) => void;
   active?: boolean;
   fromHand?: boolean;
   discard?: boolean;
+  shortcut?: string;
 }) {
   const [position, setPosition] = useState<{
     left: number;
@@ -164,7 +166,7 @@ export function Tile({
     <button
       aria-label={discard ? "Discard " + face.name : face.name}
       aria-description={
-        fromHand ? "Buy using Treasures from your hand" : undefined
+        fromHand ? "Buy using Treasures from your hand" : shortcut
       }
       onClick={(event) => {
         dismiss();
@@ -178,6 +180,7 @@ export function Tile({
       className={[
         "tile",
         active ? "active" : "",
+        shortcut ? "shortcut" : "",
         fromHand ? "from-hand" : "",
         face.marked ? "marked" : "",
         face.count === 0 ? "empty" : "",

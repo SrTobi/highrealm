@@ -44,6 +44,9 @@ export function boardChoices(
           if (q.source !== "Bandit") offer(inHand, name);
           break;
         case "action":
+          offer(inHand, name);
+          offer(inHand, name, "Play " + name);
+          break;
         case "discard":
         case "trade":
         case "top":

@@ -27,6 +27,21 @@ test("on-board decisions only offer commands valid in that zone", () => {
   assert.equal(actions.supply.get("Copper"), "Copper");
   assert.equal(actions.inHand.has("Estate"), false);
   assert.deepEqual(actions.inline, ["Play treasures", "End turn"]);
+  const beforeBuy = boardChoices(
+    prompt("action", "", [
+      "Moat",
+      "Play Copper",
+      "Play Silver",
+      "Skip actions",
+    ]),
+    hand,
+    supply,
+  );
+  assert.equal(beforeBuy.inHand.get("Moat"), "Moat");
+  assert.equal(beforeBuy.inHand.get("Copper"), "Play Copper");
+  assert.equal(beforeBuy.inHand.has("Estate"), false);
+  assert.deepEqual(beforeBuy.inline, ["Skip actions"]);
+  assert.equal(beforeBuy.supply.size, 0);
   const cellar = boardChoices(
     prompt("discard", "Cellar", [...hand, "Done"]),
     hand,

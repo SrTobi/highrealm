@@ -190,7 +190,7 @@
     0 0 0 2px #ff9279,
     0 0 12px #ff816655;
 }
-.table .hand:has(.active) .tile:not(.active) > .face {
+.table .hand:has(.active) .tile:not(.active, .shortcut) > .face {
   opacity: 0.7;
 }
 .table .hand:has(.active) .tile:hover > .face {
