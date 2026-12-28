@@ -382,8 +382,17 @@ try {
   await phone.locator(".seat").nth(1).waitFor({ state: "detached" });
   assert.ok(await phone.getByText("Start Game").isDisabled());
   await phone.getByText("Add AI", { exact: true }).click();
+  const personality = await phone
+    .locator(".players .personality b")
+    .textContent();
+  assert.ok(personality);
   await phone.getByText("Start Game").click();
   await phone.locator(".board").waitFor();
+  assert.ok(
+    (await phone.locator(".opponent small").last().textContent()).includes(
+      personality,
+    ),
+  );
   await phone.locator(".leave").click();
   await phone.getByRole("button", { name: "Leave room", exact: true }).click();
   await phone.locator(".home").waitFor();

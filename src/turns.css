@@ -236,6 +236,13 @@
   overflow-wrap: anywhere;
   padding-bottom: 4px;
 }
+.recap-style {
+  display: block;
+  color: var(--pale);
+  font:
+    500 12px/1.5 Inter,
+    sans-serif;
+}
 .recap-popup .row {
   gap: 0;
 }

@@ -1,3 +1,4 @@
+import type { Personality } from "./strategy.ts";
 import { art } from "./assets.ts";
 import { X, ChevronRight, ChevronLeft, Coins } from "lucide-react";
 import { useState } from "react";
@@ -154,16 +155,20 @@ export function TurnPopup({
   close,
 }: {
   history: Recap[];
-  players: { name: string }[];
+  players: { name: string; personality?: Personality }[];
   close: () => void;
 }) {
   const [index, show] = useState(0);
   const recap = history[index];
+  const player = players[recap.seat];
   return (
     <section className="recap-popup" role="status" aria-label="AI turn recap">
       <div className="between">
         <strong>
-          {players[recap.seat].name} · Turn {recap.turn}
+          {player.name} · Turn {recap.turn}
+          {player.personality && (
+            <small className="recap-style">{player.personality}</small>
+          )}
         </strong>
         <div className="row">
           {history.length > 1 && (

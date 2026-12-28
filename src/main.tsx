@@ -45,6 +45,7 @@ import {
   shuffle,
   sorted,
 } from "./cards.ts";
+import { personalities } from "./strategy.ts";
 import { describe } from "./expansions.ts";
 import type { GameView } from "./game.ts";
 import "@fontsource/cinzel/latin-600.css";
@@ -581,6 +582,11 @@ function Players({ room: r }: { room: Room }) {
                   </button>
                 )}
             </div>
+            {s.personality && (
+              <p className="personality">
+                <b>{s.personality}</b> {personalities[s.personality]}
+              </p>
+            )}
             {!!r.game && <PlayerBenefits player={r.game.players[i]} />}
             {discards && discards.length > 0 && (
               <section className="recent-discards">
@@ -1140,7 +1146,11 @@ function Board({
                 {i === r.me ? " (you)" : ""}
               </strong>
               <small>
-                {s.bot ? "AI · " : s.online ? "" : "Offline · "}
+                {s.bot
+                  ? (s.personality ?? "AI") + " · "
+                  : s.online
+                    ? ""
+                    : "Offline · "}
                 {g.players[i].hand} in hand
                 {!!g.players[i].tokens && (
                   <span className="token-total">

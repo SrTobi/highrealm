@@ -590,6 +590,16 @@ input.full {
   margin: 15px 0;
   overflow-wrap: anywhere;
 }
+.players .personality {
+  margin: -7px 0 15px 42px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--sub);
+}
+.personality b {
+  color: var(--gold);
+  margin-right: 4px;
+}
 .recent-discards {
   margin: -4px 0 16px;
   padding: 8px 10px 0;

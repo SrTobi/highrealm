@@ -72,6 +72,7 @@ try {
     assert.equal(await p.locator(".waiting").count(), 0);
     assert.ok(await p.evaluate(() => window.flights.includes("Estate")));
     await p.locator('[data-choice="buy"]').waitFor();
+    assert.ok(await p.locator(".recap-style").textContent());
     if (!touch) await p.getByLabel("Dismiss AI recap").click();
     await p.locator(".leave").click();
     await p.locator("dialog .btn.full").click();
