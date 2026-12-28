@@ -32,12 +32,13 @@ test("display groups duplicates and keeps dual types playable without changing t
     "Copper",
     "Copper",
   ];
-  assert.deepEqual(handForDisplay(hand), [
+  assert.deepEqual(handForDisplay(hand, false), [
     ...playable,
     "Duchy",
     "Estate",
     "Curse",
   ]);
+  assert.deepEqual(handForDisplay(hand, true), [...playable, "Curse"]);
 });
 
 test("on-board decisions only offer commands valid in that zone", () => {

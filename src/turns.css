@@ -190,6 +190,30 @@
     0 0 0 2px #ff9279,
     0 0 12px #ff816655;
 }
+.hand-title .tuck-vp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 1px solid #8fc59266;
+  border-radius: 6px;
+  color: #bde8bc;
+  background: #193732;
+  font-size: 12px;
+}
+.hand-title .tuck-vp[aria-pressed="true"] {
+  border-color: #8fc592;
+  background: #265044;
+}
+@media (max-width: 365px) {
+  .hand-title {
+    gap: 4px;
+  }
+  .tuck-vp svg {
+    display: none;
+  }
+}
 .table .hand:has(.active) .tile:not(.active, .shortcut) > .face {
   opacity: 0.7;
 }

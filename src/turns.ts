@@ -9,6 +9,12 @@ export type Recap = {
   bought: string[];
 };
 
+// Group cards by how they can be played. Dual-type cards stay in their
+// playable group, even when Victory-only cards are tucked away.
+export function victoryOnly(name: string) {
+  return cards[name].types.length === 1 && is(name, "Victory");
+}
+
 function handGroup(name: string) {
   if (is(name, "Action")) return 0;
   if (is(name, "Treasure")) return 1;
@@ -16,8 +22,9 @@ function handGroup(name: string) {
   return 3;
 }
 
-export function handForDisplay(hand: readonly string[]) {
-  return [...hand].sort((a, b) => {
+export function handForDisplay(hand: readonly string[], tucked: boolean) {
+  const visible = tucked ? hand.filter((n) => !victoryOnly(n)) : [...hand];
+  return visible.sort((a, b) => {
     const group = handGroup(a);
     return (
       group - handGroup(b) ||

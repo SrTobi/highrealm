@@ -49,7 +49,7 @@ import "@fontsource/inter/latin-600.css";
 
 import "./style.css";
 import { CardFace, Tile } from "./CardFace.tsx";
-import { boardChoices, handForDisplay } from "./turns.ts";
+import { boardChoices, handForDisplay, victoryOnly } from "./turns.ts";
 import { TurnPopup, RecapContent } from "./Recap.tsx";
 import "./turns.css";
 import { useCardMotion } from "./motion.ts";
@@ -604,7 +604,12 @@ function Board({
     player = r.players[g.waiting ?? g.turn];
   const [dismissed, dismiss] = useState(0);
   const [inspectMode, setInspectMode] = useState(false);
-  const visibleHand = handForDisplay(g.hand);
+  const [tuckedTurn, setTuckedTurn] = useState<number | null>(null);
+  const canTuck = !inspectMode && (q?.kind === "action" || q?.kind === "buy");
+  const victoryCount = canTuck ? g.hand.filter(victoryOnly).length : 0;
+  // A local display preference, suspended for every card decision and inspection.
+  const tucked = victoryCount > 0 && tuckedTurn === me.turns;
+  const visibleHand = handForDisplay(g.hand, tucked);
   const last = g.recaps[0];
   const choices = boardChoices(q, g.hand, Object.keys(g.supply));
   const popup = last && last.id > dismissed;
@@ -662,7 +667,9 @@ function Board({
     const command = (zone === "hand" ? choices.inHand : choices.supply).get(
       name,
     );
-    if (!inspectMode && command) move(command, button);
+    if (zone === "hand" && canTuck && victoryOnly(name))
+      setTuckedTurn(me.turns);
+    else if (!inspectMode && command) move(command, button);
     else look(name, zone);
   }
   const tiles = (list: string[]) =>
@@ -904,6 +911,18 @@ function Board({
         )}
         <div className="between hand-title">
           <strong>Your hand · {g.hand.length}</strong>
+          {victoryCount > 0 && (
+            <button
+              type="button"
+              className="tuck-vp"
+              aria-pressed={tucked}
+              title="Victory cards stay in hand and reappear for card effects"
+              onClick={() => setTuckedTurn(tucked ? null : me.turns)}
+            >
+              <Layers size={14} aria-hidden="true" />
+              {tucked ? "Show VP" : "Tuck VP"} ({victoryCount})
+            </button>
+          )}
           <span>
             Deck {me.deck} &nbsp; <b>{me.vp} VP</b>
           </span>
@@ -922,11 +941,13 @@ function Board({
                     : choices.inHand.has(n))
                 }
                 shortcut={
-                  !inspectMode &&
-                    q?.kind === "action" &&
-                    choices.inHand.get(n) === "Play " + n
-                    ? "End Actions and play " + n
-                    : undefined
+                  canTuck && victoryOnly(n)
+                    ? "Tuck Victory cards out of view"
+                    : !inspectMode &&
+                        q?.kind === "action" &&
+                        choices.inHand.get(n) === "Play " + n
+                      ? "End Actions and play " + n
+                      : undefined
                 }
                 discard={discarding && !inspectMode && choices.inHand.has(n)}
                 onClick={(button) => selectCard(n, "hand", button)}
@@ -1269,7 +1290,10 @@ function App() {
             </h3>
             <p>
               Tap a Treasure to finish your Actions and play that Treasure. You
-              can undo that tap to return to Actions.
+              can undo that tap to return to Actions. Tap a Victory-only card or{" "}
+              <b>Tuck VP</b> to hide all Victory-only cards for this turn. They
+              stay in your hand and reappear for card effects. Use{" "}
+              <b>Show VP</b> to see them again.
             </p>
             <p>
               Tap a highlighted pile to buy. Solid gold borders mean you have
