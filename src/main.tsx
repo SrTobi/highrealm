@@ -1186,12 +1186,13 @@ function App() {
               <Coins />2 · Buy
             </h3>
             <p>
-              Tap a highlighted pile to buy. Gold frames use coins already in
-              play. Blue dashed frames also use Treasures from your hand. The
-              game pays as close to the cost as possible and keeps any surplus
-              for additional buys. You start with one buy. The gold circle shows
-              the price and the dark badge shows how many are left. New cards
-              usually go to your discard pile.
+              Tap a highlighted pile to buy. Solid gold borders mean you have
+              enough coins in play. Dashed gold borders mean buying will
+              automatically play Treasures from your hand. The game pays as
+              close to the cost as possible and keeps any surplus for additional
+              buys. You start with one buy. The gold circle shows the price and
+              the dark badge shows how many are left. New cards usually go to
+              your discard pile.
             </p>
             <h3>
               <Layers />3 · Clean up

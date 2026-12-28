@@ -243,18 +243,18 @@
   }
 }
 
-/* Gold piles can be paid from the current pool. Dashed blue also uses hand cards. */
+/* Dashed gold means the purchase will play Treasures from hand. */
 .supply .tile.active.from-hand {
-  outline: 2px dashed #79dcff;
+  outline: 2px dashed #ffd884;
   outline-offset: 0;
   box-shadow:
-    0 0 0 2px #1a4864,
-    0 0 11px #43cbff50;
+    0 0 0 2px #493416,
+    0 0 11px #f7bc4c50;
 }
 .supply .tile.active.from-hand:hover {
   box-shadow:
-    0 0 0 2px #2787ae,
-    0 0 15px #55cdfcb0;
+    0 0 0 2px #694817,
+    0 0 15px #f7bc4cb0;
 }
 .supply .tile.active:focus-visible {
   outline: 3px solid white;
@@ -273,9 +273,6 @@
 .buy-key span {
   gap: 6px;
   color: #ffe0a2;
-}
-.buy-key .hand-key {
-  color: #9fe6ff;
 }
 .buy-key span:before {
   content: "";
