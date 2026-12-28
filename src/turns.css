@@ -196,8 +196,10 @@
 .table .hand:has(.active) .tile:not(.active, .shortcut) > .face {
   opacity: 0.7;
 }
-.table .hand:has(.active) .tile:hover > .face {
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  .table .hand:has(.active) .tile:hover > .face {
+    opacity: 1;
+  }
 }
 .table {
   position: relative;
@@ -423,15 +425,6 @@
   box-shadow:
     0 0 0 2px #493416,
     0 0 11px #f7bc4c50;
-}
-.supply .tile.active.from-hand:hover {
-  box-shadow:
-    0 0 0 2px #694817,
-    0 0 15px #f7bc4cb0;
-}
-.supply .tile.active:focus-visible {
-  outline: 3px solid white;
-  outline-offset: 2px;
 }
 .buy-key,
 .buy-key span {

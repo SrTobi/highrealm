@@ -16,7 +16,8 @@ try {
     { width: 1280, height: 720 },
     { width: 375, height: 812 },
   ]) {
-    const p = await browser.newPage({ viewport });
+    const touch = viewport.width === 375;
+    const p = await browser.newPage({ viewport, hasTouch: touch });
     p.setDefaultTimeout(7500);
     p.on("pageerror", (error) => errors.push(String(error)));
     p.on("request", (r) => {
@@ -45,7 +46,19 @@ try {
     await undo.click();
     assert.equal(await p.locator(".hand .tile").count(), 5);
     assert.ok(await undo.isDisabled());
-    await p.locator(".basics [aria-label=Estate].active").click();
+    const estate = p.locator(".basics [aria-label=Estate]");
+    const border = (el) => [
+      getComputedStyle(el).boxShadow,
+      getComputedStyle(el).outlineStyle,
+    ];
+    const neutral = await p
+      .locator(".basics [aria-label=Province]")
+      .evaluate(border);
+    assert.equal((await estate.evaluate(border))[1], "dashed");
+    if (touch) await estate.tap();
+    else await estate.click();
+    await p.locator(".waiting").waitFor();
+    assert.deepEqual(await estate.evaluate(border), neutral);
     assert.equal(
       await p.getByRole("button", { name: "End turn", exact: true }).count(),
       0,

@@ -12,13 +12,17 @@
   filter: grayscale(1);
   opacity: 0.55;
 }
-.tile:hover,
-.tile:focus-visible,
-.tile.active,
-.tile.marked {
+/* On the board, gold means a legal move. Hover can persist after a tap
+   or when another card moves under a stationary pointer. */
+.tile:where(:not(.board *)):is(:hover, :focus-visible),
+.tile.active {
   box-shadow:
     0 0 0 2px #ffd884,
     0 0 14px #f7bc4c66;
+}
+.board .tile {
+  transition: none;
+  outline: none;
 }
 .tile.marked {
   box-shadow: 0 0 0 3px #78e1be;
@@ -513,9 +517,6 @@
   isolation: isolate;
   pointer-events: none;
   width: var(--face-width);
-}
-.hand-row .tile.overlapped:focus-visible {
-  z-index: 1;
 }
 .shelf .tile {
   scroll-snap-align: start;

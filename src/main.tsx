@@ -948,7 +948,7 @@ function Board({
               >
                 {cards.map(({ name: n, width }, i) => (
                   <Tile
-                    key={i}
+                    key={n + i}
                     name={n}
                     peek={width < face ? width : undefined}
                     discount={g.discount}

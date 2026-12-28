@@ -135,8 +135,17 @@ try {
   await phone.waitForFunction(
     () => document.querySelector(".kingdom .shelf").scrollLeft > 0,
   );
-  await host.locator('.kingdom [aria-label="Merchant"]').hover();
+  const border = (tile) =>
+    tile.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [style.boxShadow, style.outlineStyle];
+    });
+  const neutral = await border(host.locator(".basics [aria-label=Province]"));
+  const merchant = host.locator('.kingdom [aria-label="Merchant"]');
+  await merchant.hover();
   await host.locator(".hover-card").waitFor();
+  if (!(await merchant.evaluate((el) => el.classList.contains("active"))))
+    assert.deepEqual(await border(merchant), neutral);
   await host.mouse.move(0, 0);
   await phone.reload();
   await phone.locator(".board").waitFor();
@@ -162,7 +171,13 @@ try {
     await active.locator(".kingdom [aria-label=Cellar].from-hand").count(),
     1,
   );
+  const estate = active.locator(".basics [aria-label=Estate]");
+  const gold = await border(active.locator(".basics [aria-label=Copper]"));
+  assert.notDeepEqual(gold, neutral);
+  assert.equal((await border(estate))[1], "dashed");
   await active.getByLabel("Inspect cards").click();
+  await estate.hover();
+  assert.deepEqual(await border(estate), neutral);
   await active.locator('.hand [aria-label="Copper"]').first().click();
   await active.locator("dialog.inspection").waitFor();
   await active.keyboard.press("Escape");
@@ -180,6 +195,12 @@ try {
   await active.locator('.hand [aria-label="Copper"]').first().click();
   await active.locator(".played").filter({ hasText: "Copper" }).waitFor();
   assert.equal(await active.locator(".hand .tile").count(), 4);
+  await active.locator(".hand [aria-label=Copper]").first().click();
+  await active.locator(".hand .tile").nth(3).waitFor({ state: "detached" });
+  assert.deepEqual(await border(estate), gold);
+  await undo.click();
+  await active.locator(".hand .tile").nth(3).waitFor();
+  assert.equal((await border(estate))[1], "dashed");
   await undo.click();
   await active.locator(".hand .tile").nth(4).waitFor();
   assert.ok(await undo.isDisabled());
@@ -192,6 +213,11 @@ try {
     .waitFor();
   // The two clients can receive the turn change in either order.
   await undo.waitFor({ state: "detached" });
+  // The purchased pile may still be under the pointer while the opponent plays.
+  assert.deepEqual(
+    await border(active.locator(".kingdom [aria-label=Cellar]")),
+    neutral,
+  );
   assert.equal(await active.locator("dialog[open]").count(), 0);
   assert.ok(
     await other.getByRole("button", { name: "Undo", exact: true }).isDisabled(),
@@ -261,6 +287,9 @@ try {
     .getByRole("button", { name: /^Discard / });
   assert.equal(await discards.count(), 4);
   assert.equal(await active.locator(".discard-tag").count(), 4);
+  const pink = await border(discards.first());
+  assert.notDeepEqual(pink, gold);
+  assert.notDeepEqual(pink, neutral);
   await active.getByLabel("Inspect cards").click();
   assert.equal(await discards.count(), 0);
   await active.getByLabel("Inspect cards").click();
@@ -270,6 +299,10 @@ try {
   await active.getByRole("button", { name: "Done", exact: true }).click();
   await active.locator(".hand-title").getByText("Your hand · 4").waitFor();
   assert.equal(await active.locator(".discard-tag").count(), 0);
+  assert.notDeepEqual(
+    await border(active.locator(".hand .tile").first()),
+    pink,
+  );
   assert.ok(await undo.isDisabled());
   assert.deepEqual(await active.evaluate(() => window.flights), []);
   await active.locator(".leave").click();
