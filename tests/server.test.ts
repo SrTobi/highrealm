@@ -135,3 +135,18 @@ test("a real disconnect still hands host controls to the remaining guest", async
   assert.equal(room.players[0].online, false);
   assert.ok(room.players[1].host);
 });
+
+test("the first room update after a buy includes all three bots and the next human prompt", async (t) => {
+  const host = client(t);
+  host.emit("enter", { ...create, bots: 3 });
+  const first = (await next<Room>(host, "room")).game!;
+  assert.equal(first.prompt?.seat, 0);
+  host.emit("command", "move", "Estate", first.revision);
+  const nextTurn = (await next<Room>(host, "room")).game!;
+  assert.equal(nextTurn.prompt?.seat, 0);
+  assert.deepEqual(
+    nextTurn.recaps.slice(0, 3).map((t) => t.seat),
+    [3, 2, 1],
+  );
+  assert.equal(nextTurn.recaps.length, first.recaps.length + 3);
+});

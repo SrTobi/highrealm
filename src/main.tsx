@@ -1155,7 +1155,7 @@ function Board({
         <h3>Game Log</h3>
         <Log entries={g.log} />
       </aside>
-      {popup && !results && (
+      {popup && !results && !special && (
         <TurnPopup
           key={last.id}
           history={g.recaps}

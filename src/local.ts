@@ -1,5 +1,5 @@
 import { Game, type GameView } from "./game.ts";
-import { botMove } from "./bot.ts";
+import { playBots } from "./bot.ts";
 import { sorted } from "./cards.ts";
 
 export type Room = {
@@ -24,7 +24,7 @@ export type Entry =
 // A Pages-only solo game uses the same engine, legal moves and AI as the server.
 export class LocalTable {
   private match = 0;
-  private timer?: ReturnType<typeof setTimeout>;
+  private continuation?: ReturnType<typeof setTimeout>;
   private game?: Game;
   private room?: Room;
   update?: (room?: Room) => void;
@@ -55,7 +55,7 @@ export class LocalTable {
   }
   command(command: string, value?: unknown, revision?: number) {
     if (command === "leave") {
-      clearTimeout(this.timer);
+      clearTimeout(this.continuation);
       this.game = undefined;
       this.room = undefined;
       this.update?.();
@@ -74,18 +74,12 @@ export class LocalTable {
     const game = this.game,
       room = this.room;
     if (!game || !room) return;
+    if (playBots(game, (seat) => room.players[seat].bot)) {
+      this.continuation = setTimeout(() => {
+        if (game === this.game) this.publish();
+      });
+    }
     // Keep renders independent of mutations from the next move.
     this.update?.({ ...room, game: structuredClone(game.view(0)) });
-    const prompt = game.prompt;
-    if (prompt && prompt.seat !== 0) {
-      this.timer = setTimeout(
-        () => {
-          if (game !== this.game || game.prompt !== prompt) return;
-          game.move(prompt.seat, game.revision, botMove(game), true);
-          this.publish();
-        },
-        prompt.kind === "buy" ? 620 : 410,
-      );
-    }
   }
 }

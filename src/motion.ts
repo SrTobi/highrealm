@@ -151,7 +151,7 @@ export function useCardMotion(g: GameView, seat: number) {
     if (!s || !el || !flights) return;
     pending.current = null;
     if (
-      g.revision !== s.revision + 1 ||
+      g.revision <= s.revision ||
       matchMedia("(prefers-reduced-motion: reduce)").matches
     )
       return;
@@ -180,6 +180,9 @@ export function useCardMotion(g: GameView, seat: number) {
       visible.forEach((card, i) =>
         fly(card, discard, flights, delay + 45 * (i + 1), true),
       );
+      // A new decision may already be live after the bots finish. Never hide
+      // clickable cards behind a delayed deal animation.
+      if (g.prompt) return;
       const hand = el.querySelector(".hand")!;
       hand.querySelectorAll(".tile > .face").forEach((face, i) => {
         face.animate(

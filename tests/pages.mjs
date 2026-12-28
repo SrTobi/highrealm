@@ -57,21 +57,22 @@ try {
       getComputedStyle(el).boxShadow,
       getComputedStyle(el).outlineStyle,
     ];
-    const neutral = await p
-      .locator(".basics [aria-label=Province]")
-      .evaluate(border);
     assert.equal((await estate.evaluate(border))[1], "dashed");
+    await p.evaluate(() => {
+      window.flights = [];
+      new MutationObserver((records) => {
+        for (const record of records)
+          for (const node of record.addedNodes)
+            window.flights.push(node.querySelector(".card-name").textContent);
+      }).observe(document.querySelector(".flight-layer"), { childList: true });
+    });
     if (touch) await estate.tap();
     else await estate.click();
-    await p.locator(".waiting").waitFor();
-    assert.deepEqual(await estate.evaluate(border), neutral);
-    assert.equal(
-      await p.getByRole("button", { name: "End turn", exact: true }).count(),
-      0,
-    );
     await p.locator(".recap-popup").waitFor();
+    assert.equal(await p.locator(".waiting").count(), 0);
+    assert.ok(await p.evaluate(() => window.flights.includes("Estate")));
     await p.locator('[data-choice="buy"]').waitFor();
-    await p.getByLabel("Dismiss AI recap").click();
+    if (!touch) await p.getByLabel("Dismiss AI recap").click();
     await p.locator(".leave").click();
     await p.locator("dialog .btn.full").click();
     await p.locator(".home").waitFor();

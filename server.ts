@@ -5,7 +5,7 @@ import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { Server, type Socket } from "socket.io";
 import { Game } from "./src/game.ts";
 import { kingdom, sorted } from "./src/cards.ts";
-import { botMove } from "./src/bot.ts";
+import { playBots } from "./src/bot.ts";
 
 const app = express();
 const http = createServer(app);
@@ -41,7 +41,7 @@ type Room = {
   seats: Seat[];
   set: string[];
   game?: Game;
-  timer?: NodeJS.Timeout;
+  continuation?: NodeJS.Immediate;
   idle?: number;
 };
 const localAddress = Object.entries(networkInterfaces())
@@ -89,14 +89,20 @@ function publish(r: Room) {
   const g = r.game;
   if (!r.seats.some((s) => s.socket)) {
     r.idle ??= Date.now();
-    clearTimeout(r.timer);
-    r.timer = undefined;
+    clearImmediate(r.continuation);
+    r.continuation = undefined;
     if (r.seats.every((s) => s.bot)) rooms.delete(r.code);
     return;
   }
   r.idle = undefined;
   if (!r.seats.includes(r.host) || !r.host.socket)
     r.host = r.seats.find((s) => s.socket)!;
+  if (g && !r.continuation && playBots(g, (seat) => r.seats[seat].bot)) {
+    r.continuation = setImmediate(() => {
+      r.continuation = undefined;
+      publish(r);
+    });
+  }
   const players = r.seats.map((s) => ({
     id: s.id,
     name: s.name,
@@ -119,18 +125,6 @@ function publish(r: Room) {
       game: g?.view(i),
     }),
   );
-  if (!r.timer && g?.prompt && r.seats[g.prompt.seat].bot) {
-    r.timer = setTimeout(
-      () => {
-        r.timer = undefined;
-        if (g.prompt && r.game === g && r.seats[g.prompt.seat].bot) {
-          g.move(g.prompt.seat, g.revision, botMove(g), true);
-          publish(r);
-        }
-      },
-      g.prompt.kind === "buy" ? 620 : 410,
-    );
-  }
 }
 setInterval(() => {
   for (const r of rooms.values())

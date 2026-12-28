@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game, type Prompt } from "../src/game.ts";
+import { playBots } from "../src/bot.ts";
 import { presets } from "../src/cards.ts";
 import { boardChoices, coinTotals, handForDisplay } from "../src/turns.ts";
 
@@ -240,6 +241,24 @@ test("a recap keeps both buys separate from a free gain and groups only the AI's
   assert.equal(turn.turn, 1);
   assert.equal(turn.seat, 1);
   assert.equal(game.view(1).recaps.length, 1);
+});
+test("fast bot turns pause for each human reaction and discard", () => {
+  const { game, play } = match(["Militia", "Copper"]);
+  game.players[0].hand = ["Moat", "Estate", "Copper", "Copper", "Estate"];
+  const run = () => playBots(game, (seat) => seat === 1);
+  run();
+  assert.equal(game.view(0).prompt?.kind, "reaction");
+  play("Pass");
+  for (let n = 0; n < 2; n++) {
+    run();
+    assert.equal(game.view(0).prompt?.kind, "discard");
+    assert.equal(game.recaps.length, 0);
+    play("Estate");
+  }
+  run();
+  assert.equal(game.prompt?.seat, 0);
+  assert.equal(game.recaps.length, 1);
+  assert.deepEqual(game.players[0].hand, ["Moat", "Copper", "Copper"]);
 });
 test("opponent reactions and discards do not appear in the bot's recap", () => {
   const { game, play } = match(["Militia", "Copper"]);

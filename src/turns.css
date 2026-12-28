@@ -358,7 +358,9 @@
 @media (max-width: 1050px) {
   .recap-popup {
     position: fixed;
-    top: 10px;
+    /* Keep room controls reachable even when a bot opens the game. */
+    top: 64px;
+    max-height: min(48dvh, calc(100dvh - 76px));
     bottom: auto;
     right: 12px;
     width: min(380px, 94vw);
