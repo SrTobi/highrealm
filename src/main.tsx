@@ -50,7 +50,12 @@ import "@fontsource/inter/latin-600.css";
 import "./style.css";
 import { CardFace, Tile } from "./CardFace.tsx";
 import { boardChoices, handForDisplay } from "./turns.ts";
-import { TurnPopup, RecapContent } from "./Recap.tsx";
+import {
+  TurnPopup,
+  RecapContent,
+  CardThumb,
+  CardCollection,
+} from "./Recap.tsx";
 import "./turns.css";
 import { useCardMotion } from "./motion.ts";
 
@@ -571,6 +576,10 @@ function Lobby({
     </main>
   );
 }
+function logEntry(entry: GameView["log"][number] | string) {
+  // Older multiplayer servers send plain text.
+  return typeof entry === "string" ? { message: entry, cards: [] } : entry;
+}
 function Log({ g }: { g: GameView }) {
   return (
     <div
@@ -579,11 +588,21 @@ function Log({ g }: { g: GameView }) {
       role="region"
       aria-label="Game log entries"
     >
-      {g.log.map((msg, i) => (
-        <div key={i} className={msg.includes(" · Turn ") ? "gold" : ""}>
-          {msg}
-        </div>
-      ))}
+      {g.log.map((entry, i) => {
+        const { message, cards } = logEntry(entry);
+        return (
+          <div key={i} className={message.includes(" · Turn ") ? "gold" : ""}>
+            {cards.length > 0 && (
+              <span className="log-art">
+                {cards.slice(0, 3).map((name) => (
+                  <CardThumb key={name} name={name} />
+                ))}
+              </span>
+            )}
+            <span>{message}</span>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -897,7 +916,7 @@ function Board({
                   </span>
                 )
               ) : (
-                g.log[0]
+                logEntry(g.log[0])?.message
               )}
             </div>
           )
@@ -1033,9 +1052,10 @@ function Board({
           {g.players.map((s, i) => (
             <details key={i}>
               <summary>
-                {r.players[i].name} · {s.vp} VP · {s.turns} turns
+                {r.players[i].name} · {s.vp} VP · {s.turns}{" "}
+                {s.turns === 1 ? "turn" : "turns"}
               </summary>
-              <p>{s.collection?.join(", ")}</p>
+              {s.collection && <CardCollection names={s.collection} />}
             </details>
           ))}
           <div className="row bottom">

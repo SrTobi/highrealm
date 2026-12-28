@@ -132,6 +132,29 @@ function match(hand: string[]) {
   assert.equal(game.view(0).recaps.length, 0);
   return { game, play };
 }
+test("log illustrations follow public plays, gains and purchases without exposing the hand", () => {
+  const { game, play } = match([
+    "Workshop",
+    "Copper",
+    "Copper",
+    "Gold",
+    "Estate",
+  ]);
+  play("Workshop");
+  play("Village");
+  play("Play treasures");
+  play("Silver");
+  const log = game.view(0).log;
+  assert.deepEqual(
+    log.filter((e) => e.cards.length),
+    [
+      { message: "Bot bought Silver for 3 coins.", cards: ["Silver"] },
+      { message: "Bot played Copper ×2, Gold.", cards: ["Copper", "Gold"] },
+      { message: "Bot gained Village.", cards: ["Village"] },
+      { message: "Bot played Workshop.", cards: ["Workshop"] },
+    ],
+  );
+});
 test("a recap keeps both buys separate from a free gain and groups only the AI's own plays", () => {
   const { game, play } = match([
     "Market",

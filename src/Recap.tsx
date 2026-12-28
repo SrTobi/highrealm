@@ -2,15 +2,9 @@ import { art } from "./assets.ts";
 import { X, ChevronRight, ChevronLeft, Coins } from "lucide-react";
 import { useState } from "react";
 import { cards } from "./cards.ts";
-import { coinTotals, type Recap } from "./turns.ts";
+import { coinTotals, groupCards, type Recap } from "./turns.ts";
 
-function groupCards(names: string[]) {
-  const groups = new Map<string, number>();
-  for (const name of names) groups.set(name, (groups.get(name) ?? 0) + 1);
-  return [...groups];
-}
-
-function CardThumb({ name }: { name: string }) {
+export function CardThumb({ name }: { name: string }) {
   return (
     <img
       className="card-thumb"
@@ -18,6 +12,20 @@ function CardThumb({ name }: { name: string }) {
       alt=""
       loading="lazy"
     />
+  );
+}
+
+export function CardCollection({ names }: { names: string[] }) {
+  return (
+    <ul className="collection">
+      {groupCards(names).map(([name, count]) => (
+        <li key={name}>
+          <CardThumb name={name} />
+          <span>{name}</span>
+          <b>×{count}</b>
+        </li>
+      ))}
+    </ul>
   );
 }
 

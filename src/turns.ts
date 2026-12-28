@@ -15,6 +15,12 @@ export type Recap = TurnActivity & {
   turn: number;
 };
 
+export function groupCards(names: string[]) {
+  const groups = new Map<string, number>();
+  for (const name of names) groups.set(name, (groups.get(name) ?? 0) + 1);
+  return [...groups];
+}
+
 export function coinTotals(turn: TurnActivity) {
   const earned = Object.values(turn.income).reduce((sum, n) => sum + n, 0);
   const spent = turn.paid.reduce((sum, n) => sum + n, 0);
