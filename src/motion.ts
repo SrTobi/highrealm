@@ -161,7 +161,6 @@ export function useCardMotion(g: GameView, seat: number) {
         fly(card, discard, flights, delay + 45 * (i + 1), true),
       );
       const hand = el.querySelector(".hand")!;
-      hand.scrollLeft = 0;
       hand.querySelectorAll(".tile > .face").forEach((face, i) => {
         face.animate(
           [

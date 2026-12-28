@@ -492,14 +492,31 @@
 .board {
   padding: 12px 16px;
 }
-.hand .tile {
-  flex: none;
+.hand-size {
+  position: absolute;
+  height: 0;
   width: clamp(112px, 15vh, 165px);
 }
-.hand {
-  scroll-snap-type: x proximity;
+.hand-row {
+  display: flex;
 }
-.hand .tile,
+.hand-row .tile {
+  flex: none;
+  width: var(--face-width);
+  background: #101e31;
+}
+.hand-row .tile:not(.overlapped) + .tile {
+  margin-left: var(--hand-gap);
+}
+.hand-row .tile > .face {
+  /* Keep the decorative frame below the next copy, and its hit area on the exposed edge. */
+  isolation: isolate;
+  pointer-events: none;
+  width: var(--face-width);
+}
+.hand-row .tile.overlapped:focus-visible {
+  z-index: 1;
+}
 .shelf .tile {
   scroll-snap-align: start;
 }
@@ -551,7 +568,7 @@
   .kingdom .shelf {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
-  .hand .tile {
+  .hand-size {
     width: clamp(110px, 18vw, 138px);
   }
 }
@@ -566,8 +583,7 @@
     scroll-snap-type: x proximity;
     scrollbar-width: thin;
   }
-  .table .shelf,
-  .hand {
+  .table .shelf {
     scroll-padding: 4px;
   }
   .basics {
@@ -597,9 +613,6 @@
   .board .hand-title,
   .board .toolbar {
     margin: 6px 0;
-  }
-  .hand .tile {
-    width: clamp(110px, 31vw, 150px);
   }
   .catalog,
   .shelf {
@@ -641,7 +654,7 @@
   .table .played {
     margin-top: 0;
   }
-  .hand .tile {
+  .hand-size {
     width: clamp(98px, 14vh, 117px);
   }
   .table .shelf {
@@ -669,14 +682,13 @@
   .table .kingdom .divider {
     margin: 4px 0 2px;
   }
-  .table .shelf,
-  .hand {
+  .table .shelf {
     scrollbar-width: none;
   }
   .table .bank .divider {
     margin: 4px 0 6px;
   }
-  .hand .tile {
+  .hand-size {
     width: clamp(112px, 32vw, 150px);
   }
   .basics .tile > .face .card-name {

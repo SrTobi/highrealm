@@ -124,6 +124,7 @@ export function Tile({
   fromHand = false,
   discard = false,
   shortcut,
+  peek,
   ...face
 }: FaceProps & {
   onClick: (button: HTMLButtonElement) => void;
@@ -131,6 +132,7 @@ export function Tile({
   fromHand?: boolean;
   discard?: boolean;
   shortcut?: string;
+  peek?: number;
 }) {
   const [position, setPosition] = useState<{
     left: number;
@@ -177,8 +179,10 @@ export function Tile({
       }}
       onPointerLeave={dismiss}
       onBlur={dismiss}
+      style={peek ? { width: peek } : undefined}
       className={[
         "tile",
+        peek ? "overlapped" : "",
         active ? "active" : "",
         shortcut ? "shortcut" : "",
         fromHand ? "from-hand" : "",
@@ -190,7 +194,7 @@ export function Tile({
       {discard && (
         <span className="discard-tag" aria-hidden="true">
           <ArrowDownToLine size={14} />
-          Discard
+          {!peek && "Discard"}
         </span>
       )}
       {position && (

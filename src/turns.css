@@ -149,6 +149,9 @@
   font-size: 12px;
   font-weight: 600;
 }
+.overlapped .discard-tag {
+  padding: 4px 2px;
+}
 .hand-strip:has(.discard-tag) [data-pile="discard"] {
   outline: 2px solid var(--discard-accent);
   outline-offset: 2px;

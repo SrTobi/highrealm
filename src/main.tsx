@@ -57,6 +57,7 @@ import {
   CardCollection,
 } from "./Recap.tsx";
 import "./turns.css";
+import { handGap, handRows, useHandSize } from "./hand.ts";
 import { useCardMotion } from "./motion.ts";
 
 import { LocalTable, type Room, type Entry } from "./local.ts";
@@ -623,7 +624,12 @@ function Board({
     player = r.players[g.waiting ?? g.turn];
   const [dismissed, dismiss] = useState(0);
   const [inspectMode, setInspectMode] = useState(false);
-  const visibleHand = handForDisplay(g.hand);
+  const handSize = useHandSize();
+  const rows = handRows(
+    handForDisplay(g.hand),
+    handSize.width,
+    handSize.preferred,
+  );
   const last = g.recaps[0];
   const choices = boardChoices(q, g.hand, Object.keys(g.supply));
   const popup = last && last.id > dismissed;
@@ -641,7 +647,6 @@ function Board({
   const discardSource = discarding ? q.source : undefined;
   useEffect(() => {
     if (!discardSource || inspectMode) return;
-    // Keep the hand's horizontal position when every card is eligible.
     const hand = motion.board.current?.querySelector(".hand");
     const target = hand?.querySelector(".tile:not(.active)")
       ? hand.querySelector(".tile.active")
@@ -928,28 +933,45 @@ function Board({
           </span>
         </div>
         <div className="hand-strip">
-          <div className="hand">
-            {visibleHand.map((n, i) => (
-              <Tile
-                key={i}
-                name={n}
-                discount={g.discount}
-                active={
-                  !inspectMode &&
-                  (q?.kind === "action"
-                    ? choices.inHand.get(n) === n
-                    : choices.inHand.has(n))
+          <div className="hand" ref={handSize.ref}>
+            <span className="hand-size" aria-hidden="true" />
+            {rows.map(({ face, cards }, row) => (
+              <div
+                key={row}
+                className="hand-row"
+                style={
+                  {
+                    "--face-width": face + "px",
+                    "--hand-gap": handGap + "px",
+                  } as React.CSSProperties
                 }
-                shortcut={
-                  !inspectMode &&
-                  q?.kind === "action" &&
-                  choices.inHand.get(n) === "Play " + n
-                    ? "End Actions and play " + n
-                    : undefined
-                }
-                discard={discarding && !inspectMode && choices.inHand.has(n)}
-                onClick={(button) => selectCard(n, "hand", button)}
-              />
+              >
+                {cards.map(({ name: n, width }, i) => (
+                  <Tile
+                    key={i}
+                    name={n}
+                    peek={width < face ? width : undefined}
+                    discount={g.discount}
+                    active={
+                      !inspectMode &&
+                      (q?.kind === "action"
+                        ? choices.inHand.get(n) === n
+                        : choices.inHand.has(n))
+                    }
+                    shortcut={
+                      !inspectMode &&
+                      q?.kind === "action" &&
+                      choices.inHand.get(n) === "Play " + n
+                        ? "End Actions and play " + n
+                        : undefined
+                    }
+                    discard={
+                      discarding && !inspectMode && choices.inHand.has(n)
+                    }
+                    onClick={(button) => selectCard(n, "hand", button)}
+                  />
+                ))}
+              </div>
             ))}
           </div>
           <div className="card-piles">

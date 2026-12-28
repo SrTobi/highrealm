@@ -91,6 +91,28 @@ try {
       ),
     );
   }
+  // The starting hand fits on both screens. Every exposed strip has its own hit target.
+  for (const p of [host, phone]) {
+    const hand = p.locator(".hand");
+    assert.equal(await hand.locator(".hand-row").count(), 1);
+    assert.equal((await hand.locator(".overlapped").count()) > 0, p === phone);
+    await hand.scrollIntoViewIfNeeded();
+    assert.ok(
+      await hand.evaluate(
+        (h) =>
+          h.scrollWidth <= h.clientWidth &&
+          [...h.querySelectorAll(".tile")].every((tile) => {
+            const box = tile.getBoundingClientRect();
+            return (
+              box.width >= 24 &&
+              document
+                .elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+                ?.closest("button") === tile
+            );
+          }),
+      ),
+    );
+  }
   // Fill the sidebar without waiting for a long match. Its grid row must
   // remain the same size and the old entries must be reachable by scrolling.
   const logSize = await host.locator("aside .log").evaluate((log) => {

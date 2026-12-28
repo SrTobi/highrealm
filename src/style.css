@@ -667,10 +667,11 @@ aside {
   margin: 12px 0;
 }
 .hand {
-  display: flex;
+  position: relative;
+  display: grid;
   gap: 10px;
-  overflow: auto;
-  padding: 5px;
+  margin-inline: 5px;
+  padding-block: 5px;
   min-height: 50px;
 }
 .played {
