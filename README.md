@@ -80,7 +80,7 @@ The card descriptions are written for this interface. The illustrations in `publ
 
 - `src/cards.ts` defines the core sets, supply and presets. `src/expansions.ts` defines Tides of Fortune and Golden Age, including the bonuses shared by the rules and card faces.
 - `src/game.ts` resolves turns using generators that pause on a player choice. Commands must match the current seat, revision and allowed options.
-- `src/bot.ts` ranks legal moves using deck composition, action availability, money, supply and game progress. Bots use heuristics and do not look at the order of the deck.
+- `src/bot.ts` ranks legal moves using deck composition, action availability, money, supply and game progress. Bots plan around returning Durations, play enablers before cards that depend on them, and weigh treasure upgrades against immediate points as piles run low. They account for VP tokens and variable scoring without looking at the order of the deck.
 - `server.ts` handles rooms, connections and bot scheduling.
 - `src/CardFace.tsx` and `src/cards.css` render the cards and their rules.
 - `src/main.tsx` and `src/style.css` implement the rest of the user interface.

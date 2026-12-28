@@ -1,5 +1,5 @@
 import { cards, is } from "./cards.ts";
-import { type Game, owned } from "./game.ts";
+import { type Game, owned, score } from "./game.ts";
 
 // Deliberately use the multiset of owned cards, never the order of the deck.
 export function botMove(g: Game) {
@@ -8,10 +8,14 @@ export function botMove(g: Game) {
     h = p.hand,
     all = owned(p);
   const count = (c: string, list = all) => list.filter((t) => c === t).length;
-  const remaining = g.supply.Province;
+  const remaining = Math.min(g.supply.Province, g.supply.Sunspire ?? Infinity);
   const close = remaining <= 3 || g.empty >= 2;
   const action = (c: string) => is(c, "Action");
   const treasure = (c: string) => is(c, "Treasure");
+  const voyages = all.filter((n) => cards[n].next).length;
+  const sailing = p.played.some((n) => cards[n].next);
+  const treasures = all.filter(treasure);
+  const types = new Set(treasures);
   const money = h.reduce(
     (n, t) => n + (treasure(t) ? cards[t].coins : 0),
     g.coins,
@@ -29,9 +33,9 @@ export function botMove(g: Game) {
       ? -6
       : c === "Estate" && !close
         ? -3
-        : c === "Copper" && all.filter(treasure).length > 4
+        : c === "Copper" && treasures.length > 4
           ? -1
-          : cards[c].vp > 0
+          : is(c, "Victory")
             ? 12
             : useful(c);
   const best = (list: string[], value: (c: string) => number) =>
@@ -39,14 +43,118 @@ export function botMove(g: Game) {
   const junk = h.filter((t) => discard(t) < 0);
   const terminals = all.filter((t) => action(t) && !cards[t].actions).length;
   const villages = all.filter((t) => cards[t].actions >= 2).length;
+  // Estimate the benefit of the next hand, discounting it when piles are almost empty.
+  const future = (c: string) => {
+    const b = cards[c].next;
+    if (!b) return 0;
+    return (
+      ((b.coins ?? 0) +
+        (b.draw ?? 0) * 1.3 +
+        (b.actions ?? 0) * (terminals > villages ? 0.95 : 0.35) +
+        (b.buys ?? 0) * 0.35 +
+        (b.discount ?? 0) * 1.6) *
+      (close ? 0.35 : 1)
+    );
+  };
   const price = (c: string) => {
+    if (c === "Sunspire") return 180;
+    if (c === "Diamond")
+      return !close && remaining >= 6 && !count(c) ? 105 : 26;
+    if (c === "Strongbox")
+      return !close && remaining >= 7 && !count(c) && !count("Diamond")
+        ? 101
+        : 22;
+    // Include cross-card scoring, e.g. a new Treasure type for each Victory Arch.
+    if (["Victory Arch", "Laurels", "Coral Garden"].includes(c)) {
+      const points = score({ ...p, hand: [...h, c] }) - score(p);
+      if (!points) return -1;
+      return points >= 6 ? points * 17 : points * (close ? 15 : 3.1);
+    }
     if (c === "Province") return 100;
+    if (c === "Silk Bale") return kind === "buy" ? 14 : 7;
+    if (c === "Sea Scepter")
+      return (
+        9 + Math.min(voyages, 6) + (close ? Math.floor(voyages / 3) * 14 : 0)
+      );
+    if (c === "Jade Cup") return 20 - count(c) * 2;
+    if (c === "Coronation") return (close ? 18 : 24) - count(c) * 3;
+    if (c === "Grand Fountain") return 18 - count(c);
+    if (c === "Opera House") return (p.tokens >= 4 ? 23 : 18) - count(c);
+    if (c === "Gem Cutter" && count("Silver") && !count(c)) return 18;
+    if (c === "Coin Press" && count("Copper") > 3 && !count(c)) return 12;
+    if (c === "Master Builder" && !count(c)) return 17;
+    if (c === "Paymaster") return 7 + 2.5 * types.size - count(c) * 3;
+    if (c === "Gold Crucible")
+      return (
+        18 +
+        Number(types.has("Gold") || types.has("Diamond")) * 3 -
+        count(c) * 2
+      );
+    if (c === "High Aqueduct")
+      return 16 + (p.tokens >= 3 ? 4 : 0) - count(c) * 2;
+    if (c === "Citrus Grove") return close ? 16 : 10 - count(c);
+    if (c === "Guild House" || c === "Sun Herald" || c === "Dockhand")
+      return (terminals > villages ? 16 : 9) - count(c) * 2;
+    // Filtering helps most with a hand full of low-value cards. For
+    // Pearl Hunter use deck composition, never the actual top card.
+    if (c === "Net Mender")
+      return (
+        6 +
+        Math.min(7, all.filter((n) => useful(n) <= 0).length * 2) -
+        count(c) * 3
+      );
+    if (c === "Pearl Hunter")
+      return (
+        6 +
+        9 * (treasures.length / all.length) -
+        count(c) * 3 -
+        (terminals > villages ? 4 : 0)
+      );
+    if (c === "Fish Auction")
+      return (
+        6 +
+        2 * Math.min(4, all.filter((n) => is(n, "Victory")).length) -
+        count(c) * 4 -
+        (terminals > villages ? 4 : 0)
+      );
+    if (c === "Hidden Cove" || c === "Drydock") {
+      const targets = g.available.filter((n) => cards[n].next);
+      if (c === "Hidden Cove")
+        return (targets.some((n) => g.cost(n) <= 3) ? 14 : 7) - count(c) * 6;
+      if (count(c) || !targets.length) return -1;
+      const upgrade = all.some(
+        (n) =>
+          discard(n) < 0 && targets.some((t) => g.cost(t) <= g.cost(n) + 3),
+      );
+      return upgrade ? 16 : -1;
+    }
+    if (cards[c].next) {
+      const payoff =
+        cards[c].coins + cards[c].draw + cards[c].actions + future(c);
+      return (
+        4 +
+        payoff * 2.7 +
+        Math.min(
+          3,
+          count("Fleet Admiral") + count("Flying Fish") + count("Pearl Palace"),
+        ) -
+        count(c) * 1.75 -
+        (!cards[c].actions && terminals >= villages + 2 ? 5 : 0)
+      );
+    }
+    if (
+      c === "Fleet Admiral" ||
+      c === "Pearl Palace" ||
+      c === "Flying Fish" ||
+      c === "Star Pilot"
+    )
+      return cards[c].cost * 1.6 + Math.min(9, voyages * 3) - count(c) * 2;
     if (c === "Duchy") return close ? 40 : remaining <= 4 ? 11 : 0;
     if (c === "Estate") return remaining <= 2 ? 17 : -1;
     if (c === "Gardens") return close && all.length >= 20 ? 24 : 0;
     if (c === "Duke") return close && count("Duchy") >= 2 ? 23 : 0;
     if (c === "Gold") return 18;
-    if (c === "Silver") return all.filter(treasure).length < 5 ? 16 : 6;
+    if (c === "Silver") return treasures.length < 5 ? 16 : 6;
     if (c === "Harem") return close ? 25 : 13;
     if (c === "Copper" || c === "Curse") return -8;
     if (c === "Chapel") return !count(c) && p.turns < 4 ? 12 : -2;
@@ -78,6 +186,33 @@ export function botMove(g: Game) {
   const only = options.filter((c) => Object.hasOwn(cards, c));
   const actions = h.filter(action);
   const play = (c: string) => {
+    if (c === "Dockhand" && !g.playedActions) return 27;
+    if (c === "Drydock" && !junk.length) return -1;
+    if (c === "Lion Carver" && !h.includes("Estate")) return -1;
+    if (c === "Pearl Hunter") return 5 + 2 * (treasures.length / all.length);
+    if (c === "Silk Weaver" && h.some((n) => is(n, "Victory"))) return 16;
+    if (
+      c === "Chronicler" &&
+      g.playedActions < 2 &&
+      actions.some((n) => n !== c && cards[n].actions)
+    )
+      return 5;
+    if (
+      cards[c].next &&
+      cards[c].actions &&
+      !sailing &&
+      actions.some((n) =>
+        ["Flying Fish", "Fleet Admiral", "Pearl Palace"].includes(n),
+      )
+    )
+      return 24;
+    if (c === "Fleet Admiral" && sailing) return 25;
+    if (c === "Glassblower" && h.includes("Copper")) return 9;
+    if (c === "Gem Cutter" && h.includes("Silver")) return 11;
+    if (c === "Paymaster") return 5 + new Set(h.filter(treasure)).size;
+    if (c === "Fish Auction" && h.some((n) => is(n, "Victory"))) return 10;
+    if (c === "Coronation") return close ? 16 : 10;
+    if (c === "Coin Press" && h.includes("Copper")) return 8;
     if (c === "Throne Room") return actions.some((t) => t !== c) ? 23 : -1;
     if (c === "Village" || c === "Mining Village") return 22;
     if (c === "Chapel") return junk.length > 1 ? 10 : 0;
@@ -88,6 +223,7 @@ export function botMove(g: Game) {
       return -2;
     if (c === "Library") return 8;
     return (
+      future(c) +
       cards[c].actions * 8 +
       cards[c].draw * 2 +
       cards[c].coins +
@@ -108,10 +244,27 @@ export function botMove(g: Game) {
       return price(t) > 0 ? t : "End turn";
     }
     case "gain":
+      if (source === "Master Builder" && only.some((n) => is(n, "Victory")))
+        return best(only, (n) => price(n) + (is(n, "Victory") ? 22 : 0));
+      if (
+        source === "Hidden Cove" &&
+        g.actions &&
+        only.some((n) => cards[n].next)
+      )
+        return best(only, (n) => price(n) + (cards[n].next ? 7 : 0));
       return best(only, price);
     case "swindle":
       return best(only, (t) => -price(t));
     case "discard":
+      if (source === "Glassblower")
+        return only.includes("Copper") ? "Copper" : "Done";
+      if (source === "Fish Auction") return best(only, (t) => -useful(t));
+      if (
+        source === "Net Mender" &&
+        only.includes("Copper") &&
+        !only.some((t) => useful(t) <= 0)
+      )
+        return "Copper";
     case "top":
     case "pass": {
       const t = best(only, (t) => -useful(t));
@@ -119,6 +272,13 @@ export function botMove(g: Game) {
     }
     case "trash":
     case "trade": {
+      if (source === "Gem Cutter")
+        return g.supply.Gold || close ? "Silver" : "Done";
+      if (source === "Coin Press") return "Copper";
+      if (source === "Lion Carver")
+        return only.includes("Estate") ? "Estate" : "Done";
+      if (source === "Mine" && only.includes("Gold") && g.supply.Diamond)
+        return "Gold";
       if (source === "Mine")
         return only.includes("Silver") && g.supply.Gold
           ? "Silver"

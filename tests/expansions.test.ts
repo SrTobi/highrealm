@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Game, owned, score } from "../src/game.ts";
 import { presets, tides, cards } from "../src/cards.ts";
+import { botMove } from "../src/bot.ts";
 import { coinTotals } from "../src/turns.ts";
 
 function deal(
@@ -169,4 +170,76 @@ test("a token award from a play and its trash reverse together", () => {
   assert.deepEqual(g.current.hand, ["Gem Cutter", "Silver"]);
   assert.equal(g.current.tokens, 0);
   assert.deepEqual(g.trash, []);
+});
+
+test("AI plays a Duration before drawing with Fleet Admiral", () => {
+  const { g, move } = deal(
+    ["Flying Fish", "Cliff Mills", "Fleet Admiral"],
+    undefined,
+    presets["Lantern Harbor"],
+  );
+  assert.equal(botMove(g), "Cliff Mills");
+  move(botMove(g), true);
+  assert.equal(botMove(g), "Fleet Admiral");
+  move(botMove(g), true);
+  assert.equal(g.coins, 2);
+});
+
+test("AI upgrades early, then targets points when either ending pile runs low", () => {
+  const { g, move } = deal(["Gold", "Gold", "Gold"]);
+  move(botMove(g), true);
+  assert.equal(botMove(g), "Diamond");
+  for (const pile of ["Province", "Sunspire"]) {
+    g.supply[pile] = 2;
+    assert.equal(botMove(g), "Province");
+    g.supply[pile] = 8;
+  }
+  const rich = deal(["Diamond", "Diamond", "Silver"]);
+  rich.move(botMove(rich.g), true);
+  assert.equal(botMove(rich.g), "Sunspire");
+});
+
+test("AI uses its token count to price Laurels", () => {
+  const { g, p, move } = deal(
+    ["Gold", "Silver"],
+    undefined,
+    presets["City of Light"],
+  );
+  move(botMove(g), true);
+  assert.equal(botMove(g), "Grand Fountain");
+  p.tokens = 18;
+  assert.equal(botMove(g), "Laurels");
+});
+
+test("AI turns an Estate into two draws and trades Silver for Gold and tokens", () => {
+  const { g, move } = deal(
+    ["Net Mender", "Estate", "Silver"],
+    undefined,
+    presets["Lantern Harbor"],
+  );
+  move(botMove(g), true);
+  assert.equal(botMove(g), "Estate");
+  const trade = deal(
+    ["Gem Cutter", "Silver"],
+    undefined,
+    presets["The Royal Mint"],
+  );
+  trade.move(botMove(trade.g), true);
+  assert.equal(botMove(trade.g), "Silver");
+  trade.move(botMove(trade.g), true);
+  assert.equal(trade.g.current.tokens, 2);
+  assert.deepEqual(trade.g.current.discard, ["Gold"]);
+});
+
+test("AI estimates Pearl Hunter from the deck without peeking at card order", () => {
+  const { g, p, move } = deal(
+    ["Gold", "Copper"],
+    ["Estate", ...Array(9).fill("Copper"), "Gold"],
+    presets["Against the Wind"],
+  );
+  move(botMove(g), true);
+  const choice = botMove(g);
+  assert.equal(choice, "Pearl Hunter");
+  p.deck.reverse();
+  assert.equal(botMove(g), choice);
 });
