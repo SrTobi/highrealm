@@ -85,4 +85,4 @@ The card descriptions are written for this interface. The illustrations in `publ
 - `src/CardFace.tsx` and `src/cards.css` render the cards and their rules.
 - `src/main.tsx` and `src/style.css` implement the rest of the user interface.
 
-Run `npm test` for engine tests and simulated matches. Run `npm run build` for static type checking and the production client bundle. With the server running, use `CHROMIUM=/path/to/chromium npm run test:browser` to test two separate browser contexts. Set `TABLE_URL` to test another server.
+Run `npm test` for engine tests, simulated matches and Socket.IO room tests. The room tests start a temporary server on the loopback interface. Run `npm run build` for static type checking and the production client bundle. With the server running, use `CHROMIUM=/path/to/chromium npm run test:browser` to test two separate browser contexts. Set `TABLE_URL` to test another server.

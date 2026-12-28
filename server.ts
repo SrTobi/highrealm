@@ -75,6 +75,14 @@ function addBot(r: Room) {
     token: "",
   });
 }
+function expireConnection(seat: Seat) {
+  const previous = seat.socket;
+  // disconnect() runs the disconnect handler synchronously. Let the caller
+  // publish the completed seat change without an interim host election.
+  seat.socket = undefined;
+  previous?.emit("expired");
+  previous?.disconnect();
+}
 function publish(r: Room) {
   const g = r.game;
   if (!r.seats.some((s) => s.socket)) {
@@ -136,10 +144,15 @@ function validSet(x: unknown): x is string[] {
 io.on("connection", (socket) => {
   let room: Room | undefined, seat: Seat | undefined;
   const error = (msg: string) => socket.emit("problem", msg);
-  let last = 0;
+  let attempts: number[] = [];
   socket.on("enter", (data) => {
-    if (room || !data || Date.now() - last < 250) return;
-    last = Date.now();
+    if (room || !data) return;
+    // Allow quick corrections while limiting each connection to four tries per second.
+    const now = Date.now();
+    attempts = attempts.filter((at) => now - at < 1000);
+    if (attempts.length >= 4)
+      return error("Please wait a second and try again.");
+    attempts.push(now);
     let r = rooms.get(data.code);
     let s: Seat | undefined;
     if (data.resume) {
@@ -148,10 +161,7 @@ io.on("connection", (socket) => {
         socket.emit("expired");
         return;
       }
-      if (s.socket) {
-        s.socket.emit("expired");
-        s.socket.disconnect();
-      }
+      expireConnection(s);
     } else {
       if (typeof data.name !== "string" || !data.name.trim())
         return error("Choose a player name.");
@@ -219,8 +229,7 @@ io.on("connection", (socket) => {
           q.bot = true;
           q.token = "";
         } else {
-          q.socket?.emit("expired");
-          q.socket?.disconnect();
+          expireConnection(q);
           r.seats.splice(value, 1);
         }
       } else if (!r.game) {
@@ -247,6 +256,8 @@ io.on("connection", (socket) => {
   });
 });
 const port = Number(process.env.PORT ?? 4317);
-http.listen(port, process.env.HOST ?? "0.0.0.0", () =>
-  console.log("Highrealm listening on port " + port),
-);
+http.listen(port, process.env.HOST ?? "0.0.0.0", () => {
+  const address = http.address();
+  if (address && typeof address !== "string")
+    console.log("Highrealm listening on port " + address.port);
+});
