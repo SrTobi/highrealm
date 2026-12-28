@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { io } from "socket.io-client";
 import {
   Swords,
+  Undo2,
   SearchCheck,
   Castle,
   DoorOpen,
@@ -606,6 +607,7 @@ function Board({
   const choices = boardChoices(q, g.hand, Object.keys(g.supply));
   const popup = last && last.id > dismissed;
   const budget = g.coins + g.handCoins;
+  const lastBuy = q?.kind === "buy" && g.buys === 0;
   const motion = useCardMotion(g, r.me);
   const played = g.players[g.turn].played;
   const [confirm, askConfirm] = useState(false);
@@ -757,6 +759,22 @@ function Board({
             </span>
           </div>
           <div className="row controls">
+            {q && g.turn === r.me && !confirm && (
+              <button
+                className="btn undo"
+                aria-label="Undo"
+                title={
+                  g.canUndo
+                    ? "Undo your last play or purchase"
+                    : "No reversible move"
+                }
+                disabled={!g.canUndo}
+                onClick={() => move("Undo")}
+              >
+                <Undo2 aria-hidden="true" />
+                <span>Undo</span>
+              </button>
+            )}
             <button
               className="btn inspect-mode"
               aria-label="Inspect cards"
@@ -797,8 +815,10 @@ function Board({
               </>
             ) : (
               <button
-                className="btn"
-                onClick={() => (budget ? askConfirm(true) : move("End turn"))}
+                className={lastBuy ? "btn primary" : "btn"}
+                onClick={() =>
+                  !lastBuy && budget ? askConfirm(true) : move("End turn")
+                }
               >
                 End turn
               </button>
@@ -818,6 +838,8 @@ function Board({
                 "You still have buying power. End this turn?"
               ) : q?.kind === "action" ? (
                 "Tap an Action in your hand to play it"
+              ) : lastBuy ? (
+                <>Bought {me.top} · Undo or end your turn</>
               ) : q?.kind === "buy" ? (
                 choices.supply.size === 0 ? (
                   "No affordable cards · End your turn"
@@ -1198,9 +1220,14 @@ function App() {
               <Layers />3 · Clean up
             </h3>
             <p>
-              After your last buy or when you end your turn, your hand and
-              played cards are discarded. Draw five more. Your discard pile gets
-              shuffled back in when you need more cards.
+              Use <b>Undo</b> to take back a play or purchase, including any
+              Treasures spent automatically. Drawing, revealing cards or
+              involving another player clears your undo history.
+            </p>
+            <p>
+              Tap <b>End turn</b> to finish, even after your last buy. Your hand
+              and played cards are discarded. Draw five more. Your discard pile
+              gets shuffled back in when you need more cards.
             </p>
             <h3>
               <Shield />

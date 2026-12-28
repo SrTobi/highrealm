@@ -97,6 +97,11 @@ export function useCardMotion(g: GameView, seat: number) {
   const pending = useRef<Pending | null>(null);
   function prepare(command: string, button?: HTMLButtonElement) {
     const el = board.current;
+    if (command === "Undo") {
+      pending.current = null;
+      layer.current?.replaceChildren();
+      return;
+    }
     const q = g.prompt;
     if (!el || !q || matchMedia("(prefers-reduced-motion: reduce)").matches)
       return;

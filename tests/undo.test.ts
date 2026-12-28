@@ -1,0 +1,165 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Game } from "../src/game.ts";
+import { presets } from "../src/cards.ts";
+
+function turn(hand: string[], deck = ["Copper", "Estate", "Copper"]) {
+  const g = new Game(["Ada", "Ben"], presets["First Settlement"], 1);
+  g.players[0].hand = [...hand];
+  g.players[0].deck = [...deck];
+  assert.ok(g.move(1, g.revision, "End turn"));
+  const move = (choice: string) =>
+    assert.ok(g.move(0, g.revision, choice), choice);
+  const state = () => {
+    const { revision, ...view } = g.view(0);
+    return structuredClone({ view, players: g.players });
+  };
+  const locked = () => {
+    assert.equal(g.view(0).canUndo, false);
+    assert.equal(g.move(0, g.revision, "Undo"), false);
+  };
+  return { g, move, state, locked };
+}
+
+test("undo restores the payment, supply, prompt and log across multiple buys", () => {
+  const { g, move, state, locked } = turn([
+    "Bridge",
+    "Gold",
+    "Silver",
+    "Copper",
+  ]);
+  const initial = state();
+  move("Bridge");
+  const discounted = state();
+  move("Silver");
+  const first = state();
+  assert.ok(!g.prompt?.options.includes("Play Gold"));
+  move("Duchy");
+  assert.equal(g.buys, 0);
+  assert.deepEqual(g.prompt?.options, ["End turn"]);
+  assert.ok(g.view(0).canUndo);
+  assert.equal(g.view(1).canUndo, false);
+  const rev = g.revision;
+  assert.equal(g.move(1, rev, "Undo"), false);
+  assert.equal(g.move(0, rev - 1, "Undo"), false);
+  move("Undo");
+  assert.equal(g.revision, rev + 1);
+  assert.equal(g.move(0, rev, "End turn"), false);
+  assert.deepEqual(state(), first);
+  move("Undo");
+  assert.deepEqual(state(), discounted);
+  move("Undo");
+  assert.deepEqual(state(), initial);
+  locked();
+});
+
+test("skipping actions and playing Treasures can be stepped back before cleanup", () => {
+  const { g, move, state } = turn(["Workshop", "Gold", "Copper"]);
+  const initial = state();
+  move("Skip actions");
+  move("Play Gold");
+  move("Estate");
+  assert.equal(g.coins, 1);
+  move("Undo");
+  assert.equal(g.coins, 3);
+  move("Undo");
+  assert.equal(g.prompt?.kind, "buy");
+  move("Undo");
+  assert.deepEqual(state(), initial);
+  move("Workshop");
+  move("Silver");
+  move("Undo");
+  assert.deepEqual(state(), initial);
+  move("Skip actions");
+  move("Silver");
+  move("End turn");
+  assert.equal(g.turn, 1);
+  assert.equal(g.move(1, g.revision, "Undo"), false);
+  assert.equal(g.move(0, g.revision, "Undo"), false);
+});
+
+test("a whole action can be undone during or after its nested choices", () => {
+  const { g, move, state } = turn([
+    "Throne Room",
+    "Remodel",
+    "Estate",
+    "Copper",
+  ]);
+  const before = state();
+  for (const complete of [false, true]) {
+    move("Throne Room");
+    move("Remodel");
+    move("Estate");
+    move("Village");
+    move("Copper");
+    assert.equal(g.prompt?.kind, "gain");
+    if (complete) move("Estate");
+    move("Undo");
+    assert.deepEqual(state(), before);
+  }
+});
+
+test("draws clear previous moves, but later independent plays remain reversible", () => {
+  const { move, locked, state } = turn(["Festival", "Village", "Copper"]);
+  move("Festival");
+  move("Village");
+  locked();
+  const afterDraw = state();
+  move("Play Copper");
+  move("Undo");
+  assert.deepEqual(state(), afterDraw);
+  locked();
+});
+
+test("conditional draws, inspections and public hand reveals are barriers", () => {
+  const { move, locked } = turn(["Steward", "Estate"]);
+  move("Steward");
+  move("+2 coins");
+  move("Undo");
+  move("Steward");
+  move("Draw two");
+  locked();
+  for (const choices of [
+    ["Cellar", "Estate", "Done"],
+    ["Vassal"],
+    ["Sentry"],
+    ["Shanty Town"],
+    ["Courtier", "Estate"],
+    ["Wishing Well", "Gold"],
+  ]) {
+    const game = turn(
+      [choices[0], "Festival", "Estate", "Copper"],
+      ["Silver", "Village", "Estate"],
+    );
+    for (const choice of choices) game.move(choice);
+    game.locked();
+  }
+});
+
+test("attacks cannot probe reactions or reverse another player's choices", () => {
+  const { g, move, locked } = turn(["Festival", "Militia", "Copper"]);
+  g.players[1].hand = ["Moat", "Estate", "Copper", "Copper", "Copper"];
+  move("Festival");
+  move("Militia");
+  locked();
+  assert.equal(g.move(1, g.revision, "Undo"), false);
+  assert.ok(g.move(1, g.revision, "Reveal Moat"));
+  locked();
+  const noReaction = turn(["Bureaucrat"]);
+  noReaction.g.players[1].hand = ["Copper", "Copper"];
+  noReaction.move("Bureaucrat");
+  noReaction.locked();
+});
+
+test("the last Province can be returned only before final scoring", () => {
+  const { g, move } = turn(["Gold", "Gold", "Silver"]);
+  g.supply.Province = 1;
+  move("Province");
+  assert.equal(g.winners.length, 0);
+  move("Undo");
+  assert.equal(g.supply.Province, 1);
+  move("Province");
+  move("End turn");
+  assert.ok(g.winners.length);
+  assert.equal(g.move(0, g.revision, "Undo"), false);
+});

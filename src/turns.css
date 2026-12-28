@@ -1,3 +1,20 @@
+.toolbar .undo {
+  gap: 5px;
+  padding-inline: 10px;
+}
+.toolbar .undo:enabled {
+  color: var(--gold);
+  border-color: var(--line);
+}
+@media (max-width: 365px) {
+  .toolbar .undo {
+    min-width: 36px;
+    padding-inline: 7px;
+  }
+  .toolbar .undo span {
+    display: none;
+  }
+}
 .inspect-mode[aria-pressed="true"] {
   color: var(--gold);
   border-color: var(--gold);

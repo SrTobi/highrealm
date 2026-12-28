@@ -50,6 +50,8 @@ test("setup, private hands, stale commands and buying", () => {
   move(g, "Play treasures");
   assert.equal(g.move(0, previous, "Estate"), false);
   move(g, "Estate");
+  assert.equal(g.turn, 0);
+  move(g, "End turn");
   assert.equal(g.turn, 1);
   assert.equal(score(g.players[0]), 4);
 });
@@ -151,7 +153,8 @@ test("AI plays full games across presets and mixed Kingdoms without losing cards
           ...Object.entries(g.supply).flatMap(([c, n]) => Array(n).fill(c)),
         ].sort();
       const before = inventory();
-      while (g.prompt && g.revision < 3000) move(g, botMove(g));
+      while (g.prompt && g.revision < 3000)
+        assert.ok(g.move(g.prompt.seat, g.revision, botMove(g), true));
       assert.ok(g.winners.length > 0);
       assert.deepEqual(inventory(), before);
     }

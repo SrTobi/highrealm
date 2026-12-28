@@ -41,13 +41,6 @@ export function remove(list: string[], c: string) {
   if (i < 0) throw Error("Missing " + c);
   list.splice(i, 1);
 }
-function take(p: Player, n: number) {
-  if (p.deck.length < n) p.deck.push(...shuffle(p.discard.splice(0)));
-  return p.deck.splice(0, n);
-}
-function draw(p: Player, n: number) {
-  p.hand.push(...take(p, n));
-}
 const action = (c: string) => is(c, "Action");
 const treasure = (c: string) => is(c, "Treasure");
 const victory = (c: string) => is(c, "Victory");
@@ -117,6 +110,45 @@ export class Game {
   private playedThisTurn: string[] = [];
   private boughtThisTurn: string[] = [];
   private flow: Steps;
+  private history: ReturnType<Game["checkpoint"]>[] = [];
+
+  // An Action and its nested decisions form one move. At these two prompts
+  // there are no suspended card effects to reconstruct when restoring state.
+  private checkpoint(phase: "action" | "buy") {
+    return {
+      phase,
+      state: structuredClone({
+        players: this.players,
+        supply: this.supply,
+        trash: this.trash,
+        log: this.log,
+        actions: this.actions,
+        coins: this.coins,
+        buys: this.buys,
+        discount: this.discount,
+        playedActions: this.playedActions,
+        merchants: this.merchants,
+        playedThisTurn: this.playedThisTurn,
+        boughtThisTurn: this.boughtThisTurn,
+      }),
+    };
+  }
+  private get canUndo() {
+    return this.history.length > 0 && this.prompt?.seat === this.turn;
+  }
+
+  private take(p: Player, n: number) {
+    if (p.deck.length < n) p.deck.push(...shuffle(p.discard.splice(0)));
+    const taken = p.deck.splice(0, n);
+    // Drawing, inspecting, or revealing cards can never be undone, even
+    // when an effect puts them right back in the same order.
+    if (taken.length) this.history.length = 0;
+    return taken;
+  }
+  private draw(p: Player, n: number) {
+    p.hand.push(...this.take(p, n));
+  }
+
   constructor(
     names: string[],
     set: string[],
@@ -132,7 +164,7 @@ export class Game {
         played: [],
         turns: 0,
       };
-      draw(p, 5);
+      this.draw(p, 5);
       return p;
     });
     for (const c of [...basic, ...sorted(set)])
@@ -179,15 +211,27 @@ export class Game {
     this.revision++;
   }
   move(seat: number, revision: number, value: string, byBot = false) {
-    if (
-      this.revision !== revision ||
-      !this.prompt ||
-      this.prompt.seat !== seat ||
-      !this.prompt.options.includes(value)
-    )
+    if (this.revision !== revision || !this.prompt || this.prompt.seat !== seat)
       return false;
+    if (value === "Undo") {
+      if (byBot || !this.canUndo) return false;
+      const { phase, state } = this.history.pop()!;
+      Object.assign(this, state);
+      this.flow = this.run(phase);
+      // Advance the revision, even when returning to an earlier prompt.
+      this.advance("");
+      return true;
+    }
+    if (!this.prompt.options.includes(value)) return false;
     const active = this.turn;
+    const phase = this.prompt.kind;
+    if (byBot || seat !== active || value === "End turn")
+      this.history.length = 0;
+    else if (phase === "action" || phase === "buy")
+      this.history.push(this.checkpoint(phase));
     this.advance(value);
+    if (this.prompt?.seat !== active || this.turn !== active)
+      this.history.length = 0;
     // Attack responses may come from a different seat. Only the player
     // ending their own buy phase can complete a turn.
     if (this.turn !== active || this.winners.length) {
@@ -212,13 +256,16 @@ export class Game {
       turn: this.turn,
       recaps: this.recaps,
       revision: this.revision,
+      canUndo: index === this.turn && this.canUndo,
       hand: p.hand,
       supply: this.supply,
       trash: this.trash,
       actions: this.actions,
       coins: this.coins,
       handCoins:
-        this.prompt?.kind === "buy" && this.prompt.seat === index
+        this.prompt?.kind === "buy" &&
+        this.buys > 0 &&
+        this.prompt.seat === index
           ? treasureCoins(p.hand.filter(treasure), this.silverBonus)
           : 0,
       buys: this.buys,
@@ -297,13 +344,15 @@ export class Game {
     }
     return n;
   }
-  *run(): Steps {
+  *run(phase: "start" | "action" | "buy" = "start"): Steps {
     while (true) {
       const p = this.current;
-      this.coins = this.discount = this.merchants = this.playedActions = 0;
-      this.buys = this.actions = 1;
-      this.note(p.name + " · Turn " + (p.turns + 1));
-      while (this.actions && p.hand.some(action)) {
+      if (phase === "start") {
+        this.coins = this.discount = this.merchants = this.playedActions = 0;
+        this.buys = this.actions = 1;
+        this.note(p.name + " · Turn " + (p.turns + 1));
+      }
+      while (phase !== "buy" && this.actions && p.hand.some(action)) {
         const c = yield* this.ask(p, "action", "Play an Action", [
           ...p.hand.filter(action),
           "Skip actions",
@@ -314,7 +363,8 @@ export class Game {
         p.played.push(c);
         yield* this.play(c);
       }
-      let bought = false;
+      let bought = phase === "buy" && this.boughtThisTurn.length > 0;
+      phase = "start";
       while (this.buys) {
         const money = p.hand.filter(treasure);
         const budget = this.coins + treasureCoins(money, this.silverBonus);
@@ -344,8 +394,11 @@ export class Game {
           this.gain(p, choice);
         }
       }
+      // Leave the last human purchase reversible until cleanup draws a new hand.
+      if (!this.buys && this.history.length)
+        yield* this.ask(p, "buy", "Finish your turn", ["End turn"]);
       p.discard.push(...p.played.splice(0), ...p.hand.splice(0));
-      draw(p, 5);
+      this.draw(p, 5);
       p.turns++;
       if (!this.supply.Province || this.empty >= 3) {
         const points = this.players.map(score);
@@ -379,7 +432,7 @@ export class Game {
       this.note(q.name + " revealed " + response.slice(7) + ".");
       if (response === "Reveal Moat") blocked = true;
       else {
-        draw(q, 2);
+        this.draw(q, 2);
         yield* this.select(q, "Diplomat", "discard", 3);
       }
     }
@@ -412,9 +465,12 @@ export class Game {
       ...this.players.slice(0, this.turn),
     ];
     const targets: Player[] = [];
-    if (is(c, "Attack"))
+    if (is(c, "Attack")) {
+      // Even the absence of a reaction can give away a hidden hand.
+      this.history.length = 0;
       for (const q of others) if (!(yield* this.react(q, c))) targets.push(q);
-    draw(p, d.draw);
+    }
+    this.draw(p, d.draw);
     this.actions += d.actions;
     this.coins += d.coins;
     this.buys += d.buys;
@@ -430,12 +486,12 @@ export class Game {
       if (b === "+1 buy") this.buys++;
       if (b === "+3 coins") this.coins += 3;
       if (b === "+1 coin") this.coins++;
-      if (b === "+1 card") draw(p, 1);
+      if (b === "+1 card") this.draw(p, 1);
       if (b === "Gain Gold") this.gain(p, "Gold");
     };
     switch (c) {
       case "Cellar":
-        draw(p, yield* this.select(p, c, "discard", h.length, true));
+        this.draw(p, yield* this.select(p, c, "discard", h.length, true));
         break;
       case "Chapel":
         yield* this.select(p, c, "trash", 4, true);
@@ -454,7 +510,7 @@ export class Game {
         }
         break;
       case "Council Room":
-        for (const q of others) draw(q, 1);
+        for (const q of others) this.draw(q, 1);
         break;
       case "Merchant":
         this.merchants++;
@@ -495,7 +551,7 @@ export class Game {
       case "Bandit":
         this.gain(p, "Gold");
         for (const q of targets) {
-          const list = take(q, 2);
+          const list = this.take(q, 2);
           this.note(
             q.name + " showed " + (list.join(", ") || "no cards") + ".",
           );
@@ -524,7 +580,7 @@ export class Game {
         if (c === "Ironworks" && t) {
           if (action(t)) this.actions++;
           if (treasure(t)) this.coins++;
-          if (victory(t)) draw(p, 1);
+          if (victory(t)) this.draw(p, 1);
         }
         if (c !== "Artisan") break;
       }
@@ -616,7 +672,7 @@ export class Game {
         break;
       }
       case "Sentry": {
-        const list = take(p, 2),
+        const list = this.take(p, 2),
           keep: string[] = [];
         for (const t of list) {
           const v = yield* choose(
@@ -637,7 +693,7 @@ export class Game {
       case "Library": {
         const aside: string[] = [];
         while (h.length < 7) {
-          const t = take(p, 1)[0];
+          const t = this.take(p, 1)[0];
           if (!t) break;
           if (
             action(t) &&
@@ -669,7 +725,7 @@ export class Game {
         break;
       }
       case "Vassal": {
-        const t = take(p, 1)[0];
+        const t = this.take(p, 1)[0];
         if (!t) break;
         p.discard.push(t);
         this.note(p.name + " discarded " + t + ".");
@@ -697,14 +753,15 @@ export class Game {
       case "Conspirator":
         if (this.playedActions >= 3) {
           this.actions++;
-          draw(p, 1);
+          this.draw(p, 1);
         }
         break;
       case "Shanty Town":
+        this.history.length = 0;
         this.note(
           p.name + " revealed " + (h.join(", ") || "an empty hand") + ".",
         );
-        if (!h.some(action)) draw(p, 2);
+        if (!h.some(action)) this.draw(p, 2);
         break;
       case "Baron":
         if (
@@ -750,7 +807,7 @@ export class Game {
           "+2 coins",
           "Trash two",
         ]);
-        if (b === "Draw two") draw(p, 2);
+        if (b === "Draw two") this.draw(p, 2);
         else if (b === "Trash two") yield* this.select(p, c, "trash", 2);
         else this.coins += 2;
         break;
@@ -762,7 +819,7 @@ export class Game {
             "+2 actions",
           ])) === "Draw three"
         )
-          draw(p, 3);
+          this.draw(p, 3);
         else this.actions += 2;
         break;
       case "Pawn":
@@ -772,6 +829,7 @@ export class Game {
         if (c === "Courtier") {
           const t = yield* choose("show", "Reveal a card for bonuses", h);
           if (!t) break;
+          this.history.length = 0;
           this.note(p.name + " revealed " + t + ".");
           count = cards[t].types.length;
           opts = ["+1 action", "+1 buy", "+3 coins", "Gain Gold"];
@@ -822,6 +880,7 @@ export class Game {
         break;
       }
       case "Masquerade": {
+        this.history.length = 0;
         const circle = [p, ...others].filter((q) => q.hand.length);
         const gifts: string[] = [];
         for (const q of circle)
@@ -853,11 +912,11 @@ export class Game {
           for (const q of [p, ...targets])
             if (q === p || q.hand.length >= 5) {
               q.discard.push(...q.hand.splice(0));
-              draw(q, 4);
+              this.draw(q, 4);
             }
         break;
       case "Patrol": {
-        const list = take(p, 4);
+        const list = this.take(p, 4);
         this.note(p.name + " revealed " + (list.join(", ") || "nothing") + ".");
         const rest: string[] = [];
         for (const t of list) (victory(t) || t === "Curse" ? h : rest).push(t);
@@ -866,7 +925,7 @@ export class Game {
       }
       case "Swindler":
         for (const q of targets) {
-          const t = take(q, 1)[0];
+          const t = this.take(q, 1)[0];
           if (!t) continue;
           this.trash.push(t);
           this.note(q.name + " trashed " + t + ".");
@@ -905,7 +964,7 @@ export class Game {
           "Name your top card",
           Object.keys(this.supply),
         );
-        const t = take(p, 1)[0];
+        const t = this.take(p, 1)[0];
         if (t) {
           this.note(p.name + " guessed " + guess + " and revealed " + t + ".");
           if (t === guess) h.push(t);
