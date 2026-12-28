@@ -213,8 +213,9 @@ try {
   }
   if (before.includes("Estate")) {
     await active.locator(".hand [aria-label=Estate]").first().click();
-    assert.equal(await active.locator(".hand [aria-label=Estate]").count(), 0);
-    await active.getByRole("button", { name: /Show VP/ }).waitFor();
+    await active.locator("dialog.inspection").waitFor();
+    await active.keyboard.press("Escape");
+    assert.equal(await active.locator(".hand .tile").count(), before.length);
   }
   await active.locator(".hand [aria-label=Cellar].active").first().click();
   const banner = active.locator('[data-choice="discard"] .discard-prompt');
