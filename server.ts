@@ -5,7 +5,8 @@ import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { Server, type Socket } from "socket.io";
 import { Game } from "./src/game.ts";
 import { kingdom, sorted } from "./src/cards.ts";
-import { playBots } from "./src/bot.ts";
+import { assignPersonalities, playBots } from "./src/opponents.ts";
+import type { Personality } from "./src/strategy.ts";
 
 const app = express();
 const http = createServer(app);
@@ -33,6 +34,7 @@ type Seat = {
   avatar: number;
   token: string;
   bot: boolean;
+  personality?: Personality;
   socket?: Socket;
 };
 type Room = {
@@ -97,7 +99,8 @@ function publish(r: Room) {
   r.idle = undefined;
   if (!r.seats.includes(r.host) || !r.host.socket)
     r.host = r.seats.find((s) => s.socket)!;
-  if (g && !r.continuation && playBots(g, (seat) => r.seats[seat].bot)) {
+  assignPersonalities(r.seats, r.set);
+  if (g && !r.continuation && playBots(g, r.seats)) {
     r.continuation = setImmediate(() => {
       r.continuation = undefined;
       publish(r);
@@ -108,6 +111,7 @@ function publish(r: Room) {
     name: s.name,
     avatar: s.avatar,
     bot: s.bot,
+    personality: s.personality,
     online: !!s.socket,
     host: s === r.host,
   }));
@@ -218,8 +222,10 @@ io.on("connection", (socket) => {
     } else if (cmd === "move") {
       if (!r.game?.move(r.seats.indexOf(s), revision, value)) return;
     } else if (s === r.host) {
-      if (cmd === "lobby" && r.game?.winners.length) r.game = undefined;
-      else if (cmd === "remove") {
+      if (cmd === "lobby" && r.game?.winners.length) {
+        r.game = undefined;
+        for (const seat of r.seats) delete seat.personality;
+      } else if (cmd === "remove") {
         // Lobby positions can change between rendering and receiving the click.
         if (typeof value !== "string")
           return error(
@@ -237,7 +243,10 @@ io.on("connection", (socket) => {
         }
       } else if (!r.game) {
         if (cmd === "bot" && r.seats.length < 4) addBot(r);
-        if (cmd === "set" && validSet(value)) r.set = sorted(value);
+        if (cmd === "set" && validSet(value)) {
+          r.set = sorted(value);
+          for (const seat of r.seats) delete seat.personality;
+        }
         if (
           cmd === "start" &&
           r.seats.length >= 2 &&

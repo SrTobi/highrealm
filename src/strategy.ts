@@ -27,11 +27,14 @@ export const ranges = {
   duplicate: [-3, 1],
   focus: [3.5, 8],
   temperature: [1.1, 2.8],
+  exploration: [0.13, 0.28],
   endgame: [2.5, 5.4],
   minimum: [3, 10],
   scoring: [3, 9],
 } as const;
-export type Weights = Record<keyof typeof ranges, number>;
+export type Weights = Record<keyof typeof ranges, number> & {
+  openingTurns: number;
+};
 export type Policy = { style: Personality; weights: Weights };
 export const initial: Weights = {
   silver: 1,
@@ -46,9 +49,11 @@ export const initial: Weights = {
   duplicate: 0,
   focus: 6,
   temperature: 2.5,
+  exploration: 0.21,
   endgame: 3,
   minimum: 3,
   scoring: 3.1,
+  openingTurns: 10,
 };
 
 const thinning = new Set([
@@ -77,6 +82,29 @@ const sailing = new Set([
   "Coral Garden",
 ]);
 
+// Prefer personalities whose signature effects are present in this Kingdom.
+export function suitsKingdom(style: Personality, set: string[]) {
+  switch (style) {
+    case "Navigator":
+      return set.some((n) => cards[n].next);
+    case "Purist":
+      return set.some((n) => thinning.has(n) || filters.has(n));
+    case "Conqueror":
+      return set.some((n) => is(n, "Attack"));
+    case "Architect":
+      return set.some((n) => cards[n].actions >= 2 || cards[n].draw);
+    case "Collector":
+      return set.some(
+        (n) =>
+          is(n, "Victory") ||
+          cards[n].tokens ||
+          cards[n].text.includes("VP token"),
+      );
+    default:
+      return true;
+  }
+}
+
 type Deck = {
   copies: number;
   excessActions: number;
@@ -89,6 +117,7 @@ export function preference(
   { style, weights: w }: Policy,
   name: string,
   d: Deck,
+  explore = false,
 ) {
   const c = cards[name];
   const draw = Math.min(1, c.draw / 2);
@@ -124,6 +153,10 @@ export function preference(
       else if (!d.copies && (attack || draw || c.next)) focus = 0.55;
       break;
   }
+  // While trying a new card, lean more on the personality than on the
+  // shared ranking. This keeps even a strong universal opener from
+  // crowding out the other viable cards on every deal.
+  if (explore) return 7 * focus + 0.85 * c.cost;
   const action = is(name, "Action");
   // Keep the first copy attractive without buying the same card every turn.
   const bias =
@@ -151,14 +184,15 @@ export function weighted(
 ) {
   const scores = options.map(value);
   const peak = Math.max(...scores);
-  const choices = options.filter(
-    (_, i) => scores[i] >= peak - window && scores[i] > 0,
-  );
-  if (!choices.length) return options[scores.indexOf(peak)];
+  if (peak <= 0) return options[scores.indexOf(peak)];
+  const choices: string[] = [];
+  const weights: number[] = [];
+  scores.forEach((s, i) => {
+    if (s <= 0 || s < peak - window) return;
+    choices.push(options[i]);
+    weights.push(Math.exp((s - peak) / temperature));
+  });
   if (choices.length === 1) return choices[0];
-  const weights = scores
-    .filter((score) => score >= peak - window && score > 0)
-    .map((score) => Math.exp((score - peak) / temperature));
   let roll = random() * weights.reduce((a, b) => a + b, 0);
   for (const [i, weight] of weights.entries()) {
     roll -= weight;

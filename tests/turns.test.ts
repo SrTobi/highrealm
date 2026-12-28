@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game, type Prompt } from "../src/game.ts";
-import { playBots } from "../src/bot.ts";
+import { playBots } from "../src/opponents.ts";
 import { presets } from "../src/cards.ts";
 import { boardChoices, coinTotals, handForDisplay } from "../src/turns.ts";
 
@@ -245,7 +245,8 @@ test("a recap keeps both buys separate from a free gain and groups only the AI's
 test("fast bot turns pause for each human reaction and discard", () => {
   const { game, play } = match(["Militia", "Copper"]);
   game.players[0].hand = ["Moat", "Estate", "Copper", "Copper", "Estate"];
-  const run = () => playBots(game, (seat) => seat === 1);
+  const run = () =>
+    playBots(game, [{ bot: false }, { bot: true, personality: "Merchant" }]);
   run();
   assert.equal(game.view(0).prompt?.kind, "reaction");
   play("Pass");
@@ -496,7 +497,8 @@ test("opponent gains keep the destination and move that caused them across fast 
     ["Torturer", "hand"],
   ]) {
     const { game, play } = match([attack, "Gold"]);
-    const run = () => playBots(game, (seat) => seat === 1);
+    const run = () =>
+      playBots(game, [{ bot: false }, { bot: true, personality: "Merchant" }]);
     const before = game.revision;
     run();
     if (attack === "Torturer") {

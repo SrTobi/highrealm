@@ -21,6 +21,14 @@ test("Pages returns all three AI turns in a single update without advancing time
     return game;
   };
   const initial = currentBuy();
+  const styles = () =>
+    updates
+      .at(-1)
+      ?.players.slice(1)
+      .map((p) => p.personality) ?? [];
+  const opponents = styles();
+  assert.ok(opponents.every(Boolean));
+  assert.equal(new Set(opponents).size, 3);
   const before = initial.recaps.length;
   table.command("move", "Play Copper", initial.revision);
   assert.ok(latest()?.canUndo);
@@ -31,6 +39,7 @@ test("Pages returns all three AI turns in a single update without advancing time
   assert.equal(updates.length, prior + 1);
   assert.equal(latest()?.canUndo, false);
   const next = currentBuy();
+  assert.deepEqual(styles(), opponents);
   assert.equal(next.recaps.length, before + 3);
   assert.equal(initial.recaps.length, before);
   assert.equal(next.players[0].turns, 1);

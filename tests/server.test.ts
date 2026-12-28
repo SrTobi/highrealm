@@ -139,10 +139,19 @@ test("a real disconnect still hands host controls to the remaining guest", async
 test("the first room update after a buy includes all three bots and the next human prompt", async (t) => {
   const host = client(t);
   host.emit("enter", { ...create, bots: 3 });
-  const first = (await next<Room>(host, "room")).game!;
+  const initial = await next<Room>(host, "room");
+  const first = initial.game!;
+  const opponents = initial.players.slice(1).map((p) => p.personality);
+  assert.ok(opponents.every(Boolean));
+  assert.equal(new Set(opponents).size, 3);
   assert.equal(first.prompt?.seat, 0);
   host.emit("command", "move", "Estate", first.revision);
-  const nextTurn = (await next<Room>(host, "room")).game!;
+  const updated = await next<Room>(host, "room");
+  const nextTurn = updated.game!;
+  assert.deepEqual(
+    updated.players.slice(1).map((p) => p.personality),
+    opponents,
+  );
   assert.equal(nextTurn.prompt?.seat, 0);
   assert.deepEqual(
     nextTurn.recaps.slice(0, 3).map((t) => t.seat),

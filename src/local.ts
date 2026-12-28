@@ -1,5 +1,6 @@
 import { Game, type GameView } from "./game.ts";
-import { playBots } from "./bot.ts";
+import { assignPersonalities, playBots } from "./opponents.ts";
+import type { Personality } from "./strategy.ts";
 import { sorted } from "./cards.ts";
 
 export type Room = {
@@ -13,6 +14,7 @@ export type Room = {
     host: boolean;
     avatar: number;
     bot: boolean;
+    personality?: Personality;
     online: boolean;
   }[];
   game?: GameView;
@@ -46,6 +48,11 @@ export class LocalTable {
   }
   private deal() {
     if (!this.room) return;
+    this.room.players = this.room.players.map((p) => ({
+      ...p,
+      personality: undefined,
+    }));
+    assignPersonalities(this.room.players, this.room.set);
     this.room.code = "SOLO-" + ++this.match;
     this.game = new Game(
       this.room.players.map((p) => p.name),
@@ -74,7 +81,7 @@ export class LocalTable {
     const game = this.game,
       room = this.room;
     if (!game || !room) return;
-    if (playBots(game, (seat) => room.players[seat].bot)) {
+    if (playBots(game, room.players)) {
       this.continuation = setTimeout(() => {
         if (game === this.game) this.publish();
       });

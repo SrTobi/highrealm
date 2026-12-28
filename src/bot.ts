@@ -2,20 +2,6 @@ import { preference, weighted, type Policy } from "./strategy.ts";
 import { cards, is } from "./cards.ts";
 import { type Game, owned, score } from "./game.ts";
 
-// Resolve consecutive bot decisions in one update, including off-turn reactions.
-// Yield on unusually long runs (e.g. repeated automatic passes) to keep the
-// event loop responsive. The caller resumes without a pacing delay.
-export function playBots(g: Game, isBot: (seat: number) => boolean) {
-  let moves = 0;
-  while (g.prompt && isBot(g.prompt.seat)) {
-    if (moves++ === 128) return true;
-    if (!g.move(g.prompt.seat, g.revision, botMove(g), true)) {
-      throw new Error("Illegal bot choice at " + g.prompt.kind);
-    }
-  }
-  return false;
-}
-
 // Deliberately use the multiset of owned cards, never the order of the deck.
 // Omitting the policy preserves the deterministic reference bot for evaluation.
 export function botMove(g: Game, policy?: Policy, random = Math.random) {
@@ -169,10 +155,19 @@ export function botMove(g: Game, policy?: Policy, random = Math.random) {
       c === "Star Pilot"
     )
       return cards[c].cost * 1.6 + Math.min(9, voyages * 3) - count(c) * 2;
-    if (c === "Duchy") return close ? 40 : remaining <= 4 ? 11 : 0;
+    if (c === "Duchy")
+      return close
+        ? 40 + (policy ? 13 * count("Duke") : 0)
+        : remaining <= 4
+          ? 11
+          : 0;
     if (c === "Estate") return policy && close ? 26 : remaining <= 2 ? 17 : -1;
     if (c === "Gardens") return close && all.length >= 20 ? 24 : 0;
-    if (c === "Duke") return close && count("Duchy") >= 2 ? 23 : 0;
+    if (c === "Duke") {
+      const duchies = count("Duchy");
+      if (policy && close && duchies >= 2) return Math.min(85, duchies * 13);
+      return close && duchies >= 2 ? 23 : 0;
+    }
     if (c === "Gold") return 18;
     if (c === "Silver") return treasures.length < 5 ? 16 : 6;
     if (c === "Harem") return close ? 25 : 13;
@@ -203,29 +198,36 @@ export function botMove(g: Game, policy?: Policy, random = Math.random) {
       (!cards[c].actions && terminals >= villages + 2 ? 6 : 0)
     );
   };
-  const price = (c: string) => {
+  const price = (c: string, explore = false) => {
     const base = basePrice(c);
     // A card with no sale value can still help a mandatory gain, but an
     // optional purchase should improve the deck enough to justify the draw.
     if (policy && kind === "buy" && action(c) && base > 0) {
-      if (base < policy.weights.minimum && !is(c, "Victory")) return -1;
+      if (!explore && base < policy.weights.minimum && !is(c, "Victory"))
+        return -1;
       if (c === "Witch" && !g.supply.Curse) return -1;
     }
+    if (explore && count(c)) return -1;
     if (policy && c === "Diamond" && p.turns > 12) return 25;
     if (policy && c === "Strongbox" && p.turns > 12) return 20;
     // Keep exclusions and major scoring/upgrade decisions intact.
     if (!policy || base <= 0 || base >= 40 || c === "Estate" || c === "Duchy")
       return base;
     return (
-      base +
-      preference(policy, c, {
-        copies: count(c),
-        excessActions: terminals - villages,
-        lowValue:
-          count("Curse") + count("Estate") + Math.max(0, count("Copper") - 3),
-        voyages,
-        late: close,
-      })
+      (explore ? base * 0.36 : base) +
+      preference(
+        policy,
+        c,
+        {
+          copies: count(c),
+          excessActions: terminals - villages,
+          lowValue:
+            count("Curse") + count("Estate") + Math.max(0, count("Copper") - 3),
+          voyages,
+          late: close,
+        },
+        explore,
+      )
     );
   };
   const only = options.filter((c) => Object.hasOwn(cards, c));
@@ -289,8 +291,28 @@ export function botMove(g: Game, policy?: Policy, random = Math.random) {
     case "buy": {
       if (options.includes("Play treasures")) return "Play treasures";
       if (!only.length) return "End turn";
+      // Occasionally try a first copy during deck building. Never trade a
+      // major point purchase or premium upgrade for exploration.
+      if (
+        policy &&
+        !close &&
+        p.turns < policy.weights.openingTurns &&
+        g.coins < 8 &&
+        random() < policy.weights.exploration &&
+        !only.some((n) => price(n) >= 40)
+      ) {
+        const curious = (n: string) => price(n, true);
+        const choice = weighted(only, curious, 2.4, random, 12);
+        if (curious(choice) > 0) return choice;
+      }
       const t = policy
-        ? weighted(only, price, policy.weights.temperature, random, 10)
+        ? weighted(
+            only,
+            (n) => price(n),
+            policy.weights.temperature,
+            random,
+            10,
+          )
         : best(only, price);
       return price(t) > 0 ? t : "End turn";
     }

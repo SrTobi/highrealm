@@ -71,6 +71,7 @@ test("each personality favors its specialty, including deck-dependent strategies
 
 test("choice randomness is independent of hidden draws and other hands", () => {
   const g = new Game(["A", "B"], presets["Against the Wind"], 0, seeded(10));
+  assert.ok(g.move(0, g.revision, "Play treasures", true));
   const policy = { style: "Architect", weights: initial } as const;
   const before = botMove(g, policy, seeded(77));
   g.current.deck.reverse();
@@ -87,4 +88,22 @@ test("replaying a seeded duel reproduces results and switching seats cancels ide
   const mirror = compete(p, [{ ...trial, opponent: p }]);
   assert.equal(mirror.wins, mirror.losses);
   assert.equal(mirror.margin, 0);
+});
+
+test("the bot considers Duke once Duchies are worth collecting", () => {
+  const g = new Game(
+    ["A", "B"],
+    ["Duke", ...presets["First Settlement"].slice(0, 9)],
+    1,
+    seeded(71),
+  );
+  g.players[0].hand = ["Gold", "Silver"];
+  g.players[0].deck = ["Duchy", "Duchy", "Duchy", "Duchy"];
+  g.supply.Province = 2;
+  g.move(1, g.revision, "End turn");
+  g.move(0, g.revision, "Play treasures", true);
+  assert.equal(
+    botMove(g, { style: "Collector", weights: initial }, seeded(51)),
+    "Duke",
+  );
 });

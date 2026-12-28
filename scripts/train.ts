@@ -62,7 +62,7 @@ export function compete(candidate: Policy, trials: Trial[]) {
   return result;
 }
 
-const keys = Object.keys(ranges) as (keyof Weights)[];
+const keys = Object.keys(ranges) as (keyof typeof ranges)[];
 function breed(random: () => number, a?: Weights, b?: Weights, scale = 0.2) {
   const child = { ...initial };
   for (const key of keys) {
@@ -91,12 +91,14 @@ function rank(candidates: Policy[], trials: Trial[]) {
     .map((e) => e.policy);
 }
 const config = {
-  seed: 809415,
+  seed: 1832792,
   population: 14,
   generations: 6,
   elite: 4,
   pairs: 44,
   selectionPairs: 160,
+  openingTurns: [1, 3, 6, 10],
+  calibrationPairs: 384,
   testPairs: 384,
 };
 async function train() {
@@ -135,6 +137,7 @@ async function train() {
     duplicate: -0.4,
     focus: 4,
     temperature: 1.55,
+    exploration: 0.16,
     minimum: 6,
     scoring: 7,
     endgame: 4,
@@ -173,7 +176,19 @@ async function train() {
     console.log("Finished generation", gen + 1, "of", config.generations);
   }
   const selection = trials(config.selectionPairs, leaders);
-  const champions = populations.map((p) => rank(p.finalists, selection)[0]);
+  const winners = populations.map((p) => rank(p.finalists, selection)[0]);
+  console.log("Comparing exploration periods against the reference bot.");
+  const calibration = trials(config.calibrationPairs);
+  const champions = winners.map(
+    (p) =>
+      rank(
+        config.openingTurns.map((openingTurns) => ({
+          style: p.style,
+          weights: { ...p.weights, openingTurns },
+        })),
+        calibration,
+      )[0],
+  );
   const weights = Object.fromEntries(
     champions.map((p) => [p.style, p.weights]),
   );
@@ -202,6 +217,8 @@ async function train() {
       styles.length * config.population * config.generations * config.pairs * 2,
     selection:
       styles.length * (config.generations + 2) * config.selectionPairs * 2,
+    calibration:
+      styles.length * config.openingTurns.length * config.calibrationPairs * 2,
     evaluation: styles.length * config.testPairs * 4,
   };
   await writeFile(
