@@ -1,7 +1,7 @@
 import { networkInterfaces } from "node:os";
 import express from "express";
 import { createServer } from "node:http";
-import { randomBytes, randomInt } from "node:crypto";
+import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { Server, type Socket } from "socket.io";
 import { Game } from "./src/game.ts";
 import { kingdom, sorted } from "./src/cards.ts";
@@ -28,6 +28,7 @@ if (process.argv.includes("--dev")) {
 } else app.use(express.static("dist"));
 
 type Seat = {
+  id: string;
   name: string;
   avatar: number;
   token: string;
@@ -69,6 +70,7 @@ function addBot(r: Room) {
     (i) => !r.seats.some((s) => s.bot && s.avatar === -1 - i),
   )!;
   r.seats.push({
+    id: randomUUID(),
     name: ["Aldric", "Rowan", "Elara"][index],
     avatar: -1 - index,
     bot: true,
@@ -96,6 +98,7 @@ function publish(r: Room) {
   if (!r.seats.includes(r.host) || !r.host.socket)
     r.host = r.seats.find((s) => s.socket)!;
   const players = r.seats.map((s) => ({
+    id: s.id,
     name: s.name,
     avatar: s.avatar,
     bot: s.bot,
@@ -166,6 +169,7 @@ io.on("connection", (socket) => {
       if (typeof data.name !== "string" || !data.name.trim())
         return error("Choose a player name.");
       s = {
+        id: randomUUID(),
         token: randomBytes(24).toString("hex"),
         name: data.name.trim().slice(0, 18),
         bot: false,
@@ -221,8 +225,13 @@ io.on("connection", (socket) => {
       if (!r.game?.move(r.seats.indexOf(s), revision, value)) return;
     } else if (s === r.host) {
       if (cmd === "lobby" && r.game?.winners.length) r.game = undefined;
-      else if (cmd === "remove" && Number.isInteger(value)) {
-        const q = r.seats[value];
+      else if (cmd === "remove") {
+        // Lobby positions can change between rendering and receiving the click.
+        if (typeof value !== "string")
+          return error(
+            "Reload to update your player list before removing a seat.",
+          );
+        const q = r.seats.find((player) => player.id === value);
         if (!q || q === s) return;
         if (r.game) {
           if (q.socket || q.bot) return;
@@ -230,7 +239,7 @@ io.on("connection", (socket) => {
           q.token = "";
         } else {
           expireConnection(q);
-          r.seats.splice(value, 1);
+          r.seats.splice(r.seats.indexOf(q), 1);
         }
       } else if (!r.game) {
         if (cmd === "bot" && r.seats.length < 4) addBot(r);

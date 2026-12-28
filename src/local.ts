@@ -8,6 +8,7 @@ export type Room = {
   me: number;
   set: string[];
   players: {
+    id?: string;
     name: string;
     host: boolean;
     avatar: number;

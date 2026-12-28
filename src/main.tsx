@@ -561,7 +561,7 @@ function Players({ room: r }: { room: Room }) {
           .filter((entry) => entry.discardedBy === i)
           .slice(0, 4);
         return (
-          <div key={i}>
+          <div key={s.id ?? i}>
             <div className="row seat">
               <Avatar id={s.avatar} />
               <strong>
@@ -573,7 +573,10 @@ function Players({ room: r }: { room: Room }) {
               {r.players[r.me].host &&
                 r.me !== i &&
                 (!r.game || (!s.bot && !s.online)) && (
-                  <button className="btn" onClick={() => send("remove", i)}>
+                  <button
+                    className="btn"
+                    onClick={() => send("remove", s.id ?? i)}
+                  >
                     {r.game ? "Replace with AI" : "Remove"}
                   </button>
                 )}

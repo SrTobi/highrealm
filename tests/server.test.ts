@@ -71,15 +71,33 @@ test("removing a guest publishes the updated seats without an interim offline pl
   host.emit("enter", create);
   const { code } = await next<Room>(host, "room");
   guest.emit("enter", { code, name: "Ben" });
-  await next(host, "room");
+  const lobby = await next<Room>(host, "room");
   const expired = next(guest, "expired");
-  host.emit("command", "remove", 1);
+  host.emit("command", "remove", lobby.players[1].id);
   const room = await next<Room>(host, "room");
   await expired;
   assert.deepEqual(
     room.players.map((p) => p.name),
     ["Ada"],
   );
+});
+
+test("repeating a removal cannot evict the next player in the lobby", async (t) => {
+  const host = client(t);
+  host.emit("enter", create);
+  await next(host, "room");
+  host.emit("command", "bot");
+  await next(host, "room");
+  host.emit("command", "bot");
+  const lobby = await next<Room>(host, "room");
+  const target = lobby.players[1].id;
+  host.emit("command", "remove", target);
+  await next(host, "room");
+  host.emit("command", "remove", target);
+  host.emit("command", "start");
+  const room = await next<Room>(host, "room");
+  assert.deepEqual(room.players, [lobby.players[0], lobby.players[2]]);
+  assert.ok(room.game);
 });
 
 test("a corrected room code works immediately after a failed join", async (t) => {

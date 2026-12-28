@@ -378,6 +378,10 @@ try {
   await host.locator(".leave").click();
   await host.getByRole("button", { name: "Leave room", exact: true }).click();
   await phone.getByText("Add AI", { exact: true }).click();
+  await phone.getByRole("button", { name: "Remove", exact: true }).click();
+  await phone.locator(".seat").nth(1).waitFor({ state: "detached" });
+  assert.ok(await phone.getByText("Start Game").isDisabled());
+  await phone.getByText("Add AI", { exact: true }).click();
   await phone.getByText("Start Game").click();
   await phone.locator(".board").waitFor();
   await phone.locator(".leave").click();

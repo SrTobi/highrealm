@@ -42,7 +42,7 @@ npm start
 
 The default bind address is `0.0.0.0`. Set `HOST` and `PORT` to override it. Use `HOST=127.0.0.1` for local-only play. Rooms are intended for small trusted groups. Anyone with the room code can join before play starts. There are no accounts.
 
-Games live in server memory. Restarting the process clears them. A reload or temporary network loss in the same tab can reclaim the seat using a session token. When everyone disconnects, play pauses and the room expires after two hours. Leaving a live game deliberately hands your seat to a bot. A host may also replace a disconnected player with a bot.
+Games live in server memory. Restarting the process clears them. A reload or temporary network loss in the same tab can reclaim the seat using a session token. When everyone disconnects, play pauses and the room expires after two hours. Leaving a live game deliberately hands your seat to a bot. A host may also replace a disconnected player with a bot. Removing or replacing a player uses a stable seat ID so a delayed click cannot remove someone else. If an older client asks you to reload before removing a seat, refresh the tab to get the updated controls.
 
 ## GitHub Pages
 
