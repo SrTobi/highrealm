@@ -90,12 +90,61 @@ function fly(
   );
 }
 
+function handTarget(board: HTMLElement, name: string) {
+  const label = CSS.escape(name);
+  return board.querySelector<HTMLElement>(
+    '.hand [aria-label="' +
+      label +
+      '"] > .face, .hand [aria-label="Discard ' +
+      label +
+      '"] > .face',
+  );
+}
+
 // Record coordinates before React reflows the hand. Start the effect only
 // once the server has advanced the move, using the updated pile positions.
 export function useCardMotion(g: GameView, seat: number) {
   const board = useRef<HTMLElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const pending = useRef<Pending | null>(null);
+  const previous = useRef(g.revision);
+  useLayoutEffect(() => {
+    const from = previous.current;
+    previous.current = g.revision;
+    const el = board.current,
+      flights = layer.current;
+    if (
+      !el ||
+      !flights ||
+      from >= g.revision ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    // Animate the local effects of attacks without holding up anyone else.
+    // Let the purchase land first if both flights share the discard pile.
+    let delay =
+      pending.current && g.players[seat].turns > pending.current.turns
+        ? 380
+        : 0;
+    for (let i = g.log.length - 1; i >= 0; i--) {
+      const { incoming, cards } = g.log[i];
+      if (!incoming || incoming.seat !== seat || incoming.revision <= from)
+        continue;
+      const name = cards[0];
+      const source = capture(
+        el.querySelector('.supply [aria-label="' + CSS.escape(name) + '"]'),
+      );
+      const target =
+        incoming.to === "hand"
+          ? handTarget(el, name)
+          : el.querySelector<HTMLElement>('[data-pile="discard"]');
+      if (source && target) {
+        fly(source, target, flights, delay);
+        delay = Math.min(delay + 80, 640);
+      }
+    }
+  }, [g.revision, seat]);
+
   function prepare(command: string, button?: HTMLButtonElement) {
     const el = board.current;
     if (command === "Undo") {
@@ -160,9 +209,7 @@ export function useCardMotion(g: GameView, seat: number) {
     if (s.source && s.target) {
       const target =
         typeof s.target === "object"
-          ? el.querySelector<HTMLElement>(
-              '.hand [aria-label="' + CSS.escape(s.target.hand) + '"] > .face',
-            )
+          ? handTarget(el, s.target.hand)
           : s.target === "play"
             ? play
             : discard;

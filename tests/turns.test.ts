@@ -489,3 +489,34 @@ test("undo restores the coin breakdown before a bot takes the seat", () => {
     saved: 0,
   });
 });
+
+test("opponent gains keep the destination and move that caused them across fast turns", () => {
+  for (const [attack, to] of [
+    ["Witch", "discard"],
+    ["Torturer", "hand"],
+  ]) {
+    const { game, play } = match([attack, "Gold"]);
+    const run = () => playBots(game, (seat) => seat === 1);
+    const before = game.revision;
+    run();
+    if (attack === "Torturer") {
+      assert.equal(game.prompt?.kind, "torture");
+      play("Take Curse");
+      run();
+    }
+    const gains = game.view(0).log.filter((e) => e.incoming);
+    assert.equal(gains.length, 1);
+    assert.deepEqual(gains[0].cards, ["Curse"]);
+    assert.deepEqual(gains[0].incoming, {
+      seat: 0,
+      to,
+      revision: before + (attack === "Witch" ? 1 : 2),
+    });
+    assert.ok(game.revision > gains[0].incoming!.revision);
+  }
+  const { game, play } = match(["Witch", "Copper"]);
+  game.players[0].hand.push("Moat");
+  play("Witch");
+  play("Reveal Moat");
+  assert.ok(!game.log.some((e) => e.incoming));
+});

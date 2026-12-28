@@ -116,7 +116,12 @@ function emptyActivity(): TurnActivity {
   };
 }
 
-type LogEntry = { message: string; cards: string[]; discardedBy?: number };
+type LogEntry = {
+  message: string;
+  cards: string[];
+  discardedBy?: number;
+  incoming?: { seat: number; to: "discard" | "hand"; revision: number };
+};
 
 function cardList(names: string[]) {
   return groupCards(names)
@@ -419,8 +424,21 @@ export class Game {
     this.supply[c]--;
     if (where === "deck") p.deck.unshift(c);
     else p[where].push(c);
-    if (paid === undefined) this.note(p.name + " gained " + c + ".", c);
-    else
+    if (paid === undefined) {
+      const entry: LogEntry = {
+        message: p.name + " gained " + c + ".",
+        cards: [c],
+      };
+      // Preserve the destination even when a later move covers the pile.
+      if (p !== this.current && where !== "deck") {
+        entry.incoming = {
+          seat: this.players.indexOf(p),
+          to: where,
+          revision: this.revision + 1,
+        };
+      }
+      this.record(entry);
+    } else
       this.note(
         p.name +
           " bought " +
