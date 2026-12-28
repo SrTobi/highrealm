@@ -194,6 +194,24 @@ try {
   assert.ok(await undo.isDisabled());
   await active.locator('.hand [aria-label="Copper"]').first().click();
   await active.locator(".played").filter({ hasText: "Copper" }).waitFor();
+  // Wait until both clients see the play before comparing their own piles.
+  await other
+    .locator("aside .log > div")
+    .filter({ hasText: "played Copper" })
+    .first()
+    .waitFor({ state: "attached" });
+  assert.equal(
+    await active
+      .locator(".card-piles .pile")
+      .first()
+      .getAttribute("aria-label"),
+    "In play · 1, Copper",
+  );
+  assert.equal(
+    await other.locator(".card-piles .pile").first().getAttribute("aria-label"),
+    "In play · 0",
+  );
+  assert.doesNotMatch(await other.locator(".played").innerText(), /Copper/);
   assert.equal(await active.locator(".hand .tile").count(), 4);
   await active.locator(".hand [aria-label=Copper]").first().click();
   await active.locator(".hand .tile").nth(3).waitFor({ state: "detached" });
@@ -213,6 +231,14 @@ try {
     .waitFor();
   // The two clients can receive the turn change in either order.
   await undo.waitFor({ state: "detached" });
+  assert.equal(
+    await active.locator(".card-piles .pile b").last().innerText(),
+    "6",
+  );
+  assert.equal(
+    await other.locator(".card-piles .pile b").last().innerText(),
+    "0",
+  );
   // The purchased pile may still be under the pointer while the opponent plays.
   assert.deepEqual(
     await border(active.locator(".kingdom [aria-label=Cellar]")),

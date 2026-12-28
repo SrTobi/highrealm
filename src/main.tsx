@@ -638,7 +638,6 @@ function Board({
     (name) => cards[name].cost > g.discount,
   );
   const motion = useCardMotion(g, r.me);
-  const played = g.players[g.turn].played;
   const [confirm, askConfirm] = useState(false);
   const special = q && q.kind !== "buy" && q.kind !== "action";
   const discarding = q?.kind === "discard" || q?.kind === "baron";
@@ -976,8 +975,8 @@ function Board({
           </div>
           <div className="card-piles">
             {(["play", "discard"] as const).map((zone) => {
-              const name = zone === "play" ? played.at(-1) : me.top;
-              const count = zone === "play" ? played.length : me.discard;
+              const name = zone === "play" ? me.played.at(-1) : me.top;
+              const count = zone === "play" ? me.played.length : me.discard;
               const label = zone === "play" ? "In play" : "Discard";
               return (
                 <button
@@ -999,7 +998,7 @@ function Board({
           </div>
         </div>
         <div className="played">
-          In play &nbsp; {g.players[g.turn].played.join(" · ") || "—"}
+          In play &nbsp; {me.played.join(" · ") || "—"}
         </div>
       </section>
       <aside className="panel">
