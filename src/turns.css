@@ -207,15 +207,21 @@
   width: clamp(195px, 17vw, 235px);
   max-height: 56vh;
   overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #b89357 #081526;
   border-radius: 14px;
   border: 1px solid #d6ad66;
   box-shadow:
     0 8px 26px #020711cc,
     0 0 0 2px #0e162a;
   background: linear-gradient(135deg, #20364f, #0b192c 80%);
-  padding: 8px 12px 14px;
+  padding: 0 12px 12px;
 }
 .recap-popup .between {
+  position: sticky;
+  top: 0;
+  background: #20364f;
+  padding-top: 6px;
   border-bottom: 1px solid var(--line);
   gap: 2px;
   color: var(--gold);
@@ -231,45 +237,103 @@
 .recap-popup .icon {
   min-width: 24px;
 }
-.recap-row {
-  margin-top: 11px;
-}
-.recap-row > strong {
-  display: block;
-  color: var(--sub);
-  font: 600 11px Inter;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-  margin-bottom: 5px;
-}
-.recap-row > div {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-.recap-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: #030d1c80;
-  border: 1px solid #7494b650;
-  padding-right: 7px;
-  border-radius: 6px;
-  color: var(--pale);
+.turn-receipt {
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--pale);
 }
-.recap-item img {
-  width: 33px;
-  height: 38px;
-  object-fit: cover;
-  border-radius: 5px 0 0 5px;
+.coin-totals {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 8px 0;
+  padding: 6px 0;
+  border-radius: 8px;
+  background: #04101f8f;
+  text-align: center;
 }
-.recap-item b {
+.coin-totals > div + div {
+  border-left: 1px solid #dcb16838;
+}
+.coin-totals dt {
+  color: var(--sub);
+  font-size: 11px;
+  text-transform: capitalize;
+}
+.coin-totals dd {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  margin: 2px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.coin-totals svg,
+.paid svg {
   color: var(--gold);
 }
-.recap-row:last-child .recap-item {
-  border-color: var(--line);
+.recap-row {
+  margin-top: 9px;
+}
+.recap-row > strong {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--sub);
+  font: 600 11px Inter;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.recap-row > strong span {
+  color: #97e3c1;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 12px;
+}
+.recap-item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+}
+.card-thumb {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+}
+.recap-item small {
+  display: block;
+  color: var(--sub);
+  font-size: 11px;
+  margin-top: 1px;
+}
+.recap-item b {
+  font-weight: 600;
+  color: var(--gold);
+}
+.recap-item .earned {
+  color: #97e3c1;
+}
+.recap-item .paid {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.paid del {
+  font-size: 12px;
+  font-weight: 400;
+  margin-right: 3px;
+  color: var(--sub);
+}
+.recap-row + .recap-row {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
 }
 .history,
 .final-recap {
@@ -293,21 +357,18 @@
     bottom: auto;
     right: 12px;
     width: min(380px, 94vw);
-    padding: 6px 12px 12px;
+    padding: 0 12px 10px;
   }
   .recap-popup .icon {
     min-width: 38px;
     height: 40px;
   }
-  .recap-popup .recap-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 8px;
+  .recap-popup .recap-item {
+    padding-block: 2px;
   }
-  .recap-popup .recap-row > strong {
-    min-width: 65px;
-    margin: 0;
+  .recap-popup .card-thumb {
+    width: 24px;
+    height: 24px;
   }
 }
 @media (max-width: 670px) {
@@ -326,13 +387,6 @@
   }
   .decision {
     padding: 8px;
-  }
-  .recap-item {
-    font-size: 12px;
-  }
-  .recap-item img {
-    width: 29px;
-    height: 33px;
   }
   .table .toolbar {
     gap: 4px;

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Game, type Prompt } from "../src/game.ts";
 import { presets } from "../src/cards.ts";
-import { boardChoices, handForDisplay } from "../src/turns.ts";
+import { boardChoices, coinTotals, handForDisplay } from "../src/turns.ts";
 
 function prompt(kind: string, source: string, options: string[]): Prompt {
   return { kind, source, options, seat: 0, context: "", title: "" };
@@ -157,6 +157,14 @@ test("a recap keeps both buys separate from a free gain and groups only the AI's
     "Copper",
   ]);
   assert.deepEqual(turn.bought, ["Silver", "Estate"]);
+  assert.deepEqual(turn.income, { Market: 1, Silver: 2, Copper: 2 });
+  assert.deepEqual(turn.paid, [3, 2]);
+  assert.deepEqual(coinTotals(turn), {
+    earned: 5,
+    spent: 5,
+    left: 0,
+    saved: 0,
+  });
   assert.equal(turn.turn, 1);
   assert.equal(turn.seat, 1);
   assert.equal(game.view(1).recaps.length, 1);
@@ -188,6 +196,7 @@ test("a final AI turn includes cards removed from play and the final purchase", 
     "Gold",
   ]);
   assert.deepEqual(game.view(0).recaps[0].bought, ["Province"]);
+  assert.deepEqual(game.recaps[0].income, { "Mining Village": 2, Gold: 6 });
 });
 
 test("buy directly with exact change, retaining unneeded Treasures for a second buy", () => {
@@ -234,6 +243,13 @@ test("automatic payments respect discounts, free piles and existing coins", () =
   assert.deepEqual(game.current.hand, ["Gold", "Silver"]);
   play("Copper");
   assert.deepEqual(game.recaps[0].played, ["Bridge"]);
+  assert.deepEqual(game.recaps[0].paid, [1, 0]);
+  assert.deepEqual(coinTotals(game.recaps[0]), {
+    earned: 1,
+    spent: 1,
+    left: 0,
+    saved: 1,
+  });
 });
 test("surplus coins from an indivisible Treasure carry across buys", () => {
   const { game, play } = match(["Market", "Gold"]);
@@ -274,4 +290,76 @@ test("manual play and auto-pay share a single Merchant bonus", () => {
   assert.equal(game.move(1, game.revision, "Province"), false);
   play("Duchy");
   assert.deepEqual(game.recaps[0].played, ["Merchant", "Silver", "Silver"]);
+  assert.deepEqual(game.recaps[0].income, { Merchant: 1, Silver: 4 });
+});
+
+test("the recap explains a discounted Province with no Treasure cards", () => {
+  const { game, play } = match([
+    "Festival",
+    "Bridge",
+    "Baron",
+    "Estate",
+    "Copper",
+  ]);
+  for (const choice of [
+    "Festival",
+    "Bridge",
+    "Baron",
+    "Discard Estate",
+    "Province",
+    "End turn",
+  ])
+    play(choice);
+  const turn = game.recaps[0];
+  assert.deepEqual(turn.income, { Festival: 2, Bridge: 1, Baron: 4 });
+  assert.deepEqual(turn.bought, ["Province"]);
+  assert.deepEqual(turn.paid, [7]);
+  assert.deepEqual(coinTotals(turn), {
+    earned: 7,
+    spent: 7,
+    left: 0,
+    saved: 1,
+  });
+});
+test("stacked discounts reduce each price independently, even to zero", () => {
+  const { game, play } = match(["Throne Room", "Bridge", "Gold"]);
+  for (const choice of [
+    "Throne Room",
+    "Bridge",
+    "Play Gold",
+    "Estate",
+    "Silver",
+    "End turn",
+  ])
+    play(choice);
+  assert.deepEqual(game.recaps[0].income, { Bridge: 2, Gold: 3 });
+  assert.deepEqual(game.recaps[0].paid, [0, 1]);
+  assert.deepEqual(coinTotals(game.recaps[0]), {
+    earned: 5,
+    spent: 1,
+    left: 4,
+    saved: 4,
+  });
+});
+test("undo restores the coin breakdown before a bot takes the seat", () => {
+  const { game, play } = match(["Bridge", "Gold"]);
+  for (const choice of [
+    "Bridge",
+    "Play Gold",
+    "Estate",
+    "Undo",
+    "Undo",
+    "Undo",
+  ])
+    assert.ok(game.move(1, game.revision, choice));
+  play("Skip actions");
+  play("Estate");
+  assert.deepEqual(game.recaps[0].income, { Gold: 3 });
+  assert.deepEqual(game.recaps[0].paid, [2]);
+  assert.deepEqual(coinTotals(game.recaps[0]), {
+    earned: 3,
+    spent: 2,
+    left: 1,
+    saved: 0,
+  });
 });

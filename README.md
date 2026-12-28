@@ -26,7 +26,7 @@ Your hand groups matching cards together, with Actions first, then Treasures (hi
 
 Card effects appear above your hand. A pink banner shows how many cards you still need to discard or marks the choice as optional. Tap a card labeled **Discard** to send it to the discard pile. For other effects, tap highlighted cards to trash, reveal, pass or gain them. Each tap takes effect immediately. **Done** ends an optional sequence early.
 
-After each AI turn, a nonblocking recap shows the cards played and bought. Use the arrows to review earlier AI turns. Close it with × or make your next move. **Log** keeps the last twelve AI turns for the current game.
+After each AI turn, the recap shows how many coins each played card contributed, how much the bot spent and what was left. Repeated cards show their combined income. Discounted purchases show the original price crossed out beside the price paid. Use the arrows to review earlier AI turns. Close it with × or make your next move. **Log** keeps the last twelve AI turns for the current game.
 
 ## Phones and hosting
 

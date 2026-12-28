@@ -1,42 +1,98 @@
 import { art } from "./assets.ts";
-import { X, ChevronRight, ChevronLeft } from "lucide-react";
+import { X, ChevronRight, ChevronLeft, Coins } from "lucide-react";
 import { useState } from "react";
 import { cards } from "./cards.ts";
-import type { Recap } from "./turns.ts";
+import { coinTotals, type Recap } from "./turns.ts";
 
-function CardRow({ names, label }: { names: string[]; label: string }) {
-  const groups: { name: string; count: number }[] = [];
-  for (const name of names) {
-    const last = groups.at(-1);
-    if (last?.name === name) last.count++;
-    else groups.push({ name, count: 1 });
-  }
+function groupCards(names: string[]) {
+  const groups = new Map<string, number>();
+  for (const name of names) groups.set(name, (groups.get(name) ?? 0) + 1);
+  return [...groups];
+}
+
+function CardThumb({ name }: { name: string }) {
   return (
-    <div className="recap-row">
-      <strong>{label}</strong>
-      <div>
-        {groups.length ? (
-          groups.map(({ name, count }, i) => (
-            <span className="recap-item" key={i}>
-              <img src={art(cards[name].art)} alt="" />
-              {name}
-              {count > 1 && <b>×{count}</b>}
-            </span>
-          ))
-        ) : (
-          <small>None</small>
-        )}
-      </div>
-    </div>
+    <img
+      className="card-thumb"
+      src={art(cards[name].art)}
+      alt=""
+      loading="lazy"
+    />
   );
 }
 
+const reasons: Record<string, string> = {
+  Merchant: "First Silver",
+  Baron: "Discarded Estate",
+  Moneylender: "Trashed Copper",
+  "Mining Village": "Trashed for coins",
+  Mill: "Discarded two cards",
+  Ironworks: "Gained a Treasure",
+};
+
 export function RecapContent({ recap }: { recap: Recap }) {
+  const totals = recap.income && coinTotals(recap);
   return (
-    <>
-      <CardRow label="Played" names={recap.played} />
-      <CardRow label="Bought" names={recap.bought} />
-    </>
+    <div className="turn-receipt">
+      {totals && (
+        <dl className="coin-totals" aria-label="Coins">
+          {(["earned", "spent", "left"] as const).map((label) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>
+                <Coins size={14} aria-hidden="true" />
+                {totals[label]}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <div className="recap-row">
+        <strong>Played</strong>
+        {groupCards(recap.played).map(([name, count]) => {
+          const income = recap.income?.[name];
+          const reason =
+            name === "Bridge"
+              ? "−" + count + " per card"
+              : income && reasons[name];
+          return (
+            <div className="recap-item" key={name}>
+              <CardThumb name={name} />
+              <span>
+                {name}
+                {count > 1 && <b> ×{count}</b>}
+                {reason && <small>{reason}</small>}
+              </span>
+              {income != null && <b className="earned">+{income}</b>}
+            </div>
+          );
+        })}
+        {!recap.played.length && <small>None</small>}
+      </div>
+      <div className="recap-row">
+        <strong>
+          Bought {totals?.saved ? <span>Saved {totals.saved}</span> : null}
+        </strong>
+        {recap.bought.map((name, i) => {
+          const base = cards[name].cost;
+          const price = recap.paid?.[i];
+          return (
+            <div className="recap-item" key={i}>
+              <CardThumb name={name} />
+              <span>{name}</span>
+              {price != null && (
+                <b className="paid">
+                  {base > price && <del>{base}</del>}
+                  <Coins size={14} aria-label="Coins paid" />
+                  {price}
+                </b>
+              )}
+            </div>
+          );
+        })}
+        {!recap.bought.length && <small>None</small>}
+      </div>
+    </div>
   );
 }
 

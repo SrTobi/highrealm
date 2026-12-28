@@ -181,6 +181,12 @@ try {
   await active.locator(".recap-popup").waitFor();
   assert.match(await active.locator(".recap-popup").innerText(), /Copper/);
   assert.match(await active.locator(".recap-popup").textContent(), /Bought/);
+  const totals = await active
+    .locator(".recap-popup .coin-totals dd")
+    .allTextContents();
+  assert.equal(totals.length, 3);
+  assert.equal(Number(totals[0]), Number(totals[1]) + Number(totals[2]));
+  assert.ok(await active.locator(".recap-popup .earned").count());
   await active.getByLabel("Dismiss AI recap").click();
   // Buy another Cellar. Both must appear within the next three draws.
   await active.locator(".kingdom [aria-label=Cellar].active").click();

@@ -1,4 +1,4 @@
-import type { Recap } from "./turns.ts";
+import type { Recap, TurnActivity } from "./turns.ts";
 import { basic, cards, is, shuffle, sorted } from "./cards.ts";
 
 export type Player = {
@@ -90,6 +90,10 @@ export function payment(
   return best;
 }
 
+function emptyActivity(): TurnActivity {
+  return { played: [], bought: [], income: {}, paid: [] };
+}
+
 // All choices, including mid-attack reactions, suspend the same server-side turn.
 export class Game {
   players: Player[];
@@ -107,8 +111,7 @@ export class Game {
   revision = 0;
   winners: number[] = [];
   recaps: Recap[] = [];
-  private playedThisTurn: string[] = [];
-  private boughtThisTurn: string[] = [];
+  private activity = emptyActivity();
   private flow: Steps;
   private history: ReturnType<Game["checkpoint"]>[] = [];
 
@@ -128,8 +131,7 @@ export class Game {
         discount: this.discount,
         playedActions: this.playedActions,
         merchants: this.merchants,
-        playedThisTurn: this.playedThisTurn,
-        boughtThisTurn: this.boughtThisTurn,
+        activity: this.activity,
       }),
     };
   }
@@ -184,12 +186,19 @@ export class Game {
   private get silverBonus() {
     return this.current.played.includes("Silver") ? 0 : this.merchants;
   }
+  private earn(source: string, amount: number) {
+    if (!amount) return;
+    this.coins += amount;
+    const { income } = this.activity;
+    income[source] = (income[source] ?? 0) + amount;
+  }
   private playTreasures(names: string[]) {
     const p = this.current;
-    this.coins += treasureCoins(names, this.silverBonus);
+    if (names.includes("Silver")) this.earn("Merchant", this.silverBonus);
     for (const name of names) {
       remove(p.hand, name);
-      this.playedThisTurn.push(name);
+      this.earn(name, cards[name].coins);
+      this.activity.played.push(name);
       p.played.push(name);
     }
   }
@@ -239,13 +248,11 @@ export class Game {
           id: this.revision,
           seat: active,
           turn: completedTurns + 1,
-          played: this.playedThisTurn,
-          bought: this.boughtThisTurn,
+          ...this.activity,
         });
         this.recaps.length = Math.min(12, this.recaps.length);
       }
-      this.playedThisTurn = [];
-      this.boughtThisTurn = [];
+      this.activity = emptyActivity();
     }
     return true;
   }
@@ -372,7 +379,7 @@ export class Game {
         p.played.push(c);
         yield* this.play(c);
       }
-      let bought = phase === "buy" && this.boughtThisTurn.length > 0;
+      let bought = phase === "buy" && this.activity.bought.length > 0;
       phase = "start";
       while (this.buys) {
         const money = p.hand.filter(treasure);
@@ -400,13 +407,15 @@ export class Game {
         } else {
           // Reserve only the treasures needed for this purchase. The remaining
           // buying power is still available for additional buys this turn.
+          const price = this.cost(choice);
           this.playTreasures(
-            payment(money, this.cost(choice) - this.coins, this.silverBonus),
+            payment(money, price - this.coins, this.silverBonus),
           );
-          this.coins -= this.cost(choice);
+          this.coins -= price;
+          this.activity.paid.push(price);
           this.buys--;
           bought = true;
-          this.boughtThisTurn.push(choice);
+          this.activity.bought.push(choice);
           this.gain(p, choice);
         }
       }
@@ -471,7 +480,7 @@ export class Game {
     const p = this.current,
       d = cards[c],
       h = p.hand;
-    this.playedThisTurn.push(c);
+    this.activity.played.push(c);
     this.note(p.name + " played " + c + ".");
     this.playedActions++;
     const others = [
@@ -486,7 +495,7 @@ export class Game {
     }
     this.draw(p, d.draw);
     this.actions += d.actions;
-    this.coins += d.coins;
+    this.earn(c, d.coins);
     this.buys += d.buys;
     const choose = (
       kind: string,
@@ -498,8 +507,8 @@ export class Game {
     const bonus = (b: string) => {
       if (b === "+1 action") this.actions++;
       if (b === "+1 buy") this.buys++;
-      if (b === "+3 coins") this.coins += 3;
-      if (b === "+1 coin") this.coins++;
+      if (b === "+3 coins") this.earn(c, 3);
+      if (b === "+1 coin") this.earn(c, 1);
       if (b === "+1 card") this.draw(p, 1);
       if (b === "Gain Gold") this.gain(p, "Gold");
     };
@@ -520,7 +529,7 @@ export class Game {
         ) {
           remove(h, "Copper");
           this.trash.push("Copper");
-          this.coins += 3;
+          this.earn(c, 3);
         }
         break;
       case "Council Room":
@@ -593,7 +602,7 @@ export class Game {
         this.gain(p, t, c === "Artisan" ? "hand" : "discard");
         if (c === "Ironworks" && t) {
           if (action(t)) this.actions++;
-          if (treasure(t)) this.coins++;
+          if (treasure(t)) this.earn(c, 1);
           if (victory(t)) this.draw(p, 1);
         }
         if (c !== "Artisan") break;
@@ -787,7 +796,7 @@ export class Game {
         ) {
           remove(h, "Estate");
           p.discard.push("Estate");
-          this.coins += 4;
+          this.earn(c, 4);
         } else this.gain(p, "Estate");
         break;
       case "Mining Village":
@@ -800,7 +809,7 @@ export class Game {
         ) {
           remove(p.played, c);
           this.trash.push(c);
-          this.coins += 2;
+          this.earn(c, 2);
           return true;
         }
         break;
@@ -813,7 +822,7 @@ export class Game {
           ])) === "Discard" &&
           (yield* this.select(p, c, "discard", 2)) === 2
         )
-          this.coins += 2;
+          this.earn(c, 2);
         break;
       case "Steward": {
         const b = yield* choose("steward", "Choose a benefit", [
@@ -823,7 +832,7 @@ export class Game {
         ]);
         if (b === "Draw two") this.draw(p, 2);
         else if (b === "Trash two") yield* this.select(p, c, "trash", 2);
-        else this.coins += 2;
+        else this.earn(c, 2);
         break;
       }
       case "Nobles":
@@ -921,7 +930,7 @@ export class Game {
             "Redraw hands",
           ])) === "+2 coins"
         )
-          this.coins += 2;
+          this.earn(c, 2);
         else
           for (const q of [p, ...targets])
             if (q === p || q.hand.length >= 5) {

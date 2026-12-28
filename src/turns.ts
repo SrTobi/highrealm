@@ -1,13 +1,26 @@
 import { cards, is } from "./cards.ts";
 import type { Prompt } from "./game.ts";
 
-export type Recap = {
+export type TurnActivity = {
+  played: string[];
+  bought: string[];
+  // Actual income by card and prices in purchase order, including free buys.
+  income: Record<string, number>;
+  paid: number[];
+};
+
+export type Recap = TurnActivity & {
   id: number;
   seat: number;
   turn: number;
-  played: string[];
-  bought: string[];
 };
+
+export function coinTotals(turn: TurnActivity) {
+  const earned = Object.values(turn.income).reduce((sum, n) => sum + n, 0);
+  const spent = turn.paid.reduce((sum, n) => sum + n, 0);
+  const fullPrice = turn.bought.reduce((sum, c) => sum + cards[c].cost, 0);
+  return { earned, spent, left: earned - spent, saved: fullPrice - spent };
+}
 
 function handGroup(name: string) {
   if (is(name, "Action")) return 0;
