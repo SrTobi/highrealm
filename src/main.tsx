@@ -614,7 +614,9 @@ function Board({
   const choices = boardChoices(q, g.hand, Object.keys(g.supply));
   const popup = last && last.id > dismissed;
   const budget = g.coins + g.handCoins;
-  const lastBuy = q?.kind === "buy" && g.buys === 0;
+  const canSpendCoins = [...choices.supply.keys()].some(
+    (name) => cards[name].cost > g.discount,
+  );
   const motion = useCardMotion(g, r.me);
   const played = g.players[g.turn].played;
   const [confirm, askConfirm] = useState(false);
@@ -862,9 +864,9 @@ function Board({
               </>
             ) : (
               <button
-                className={lastBuy ? "btn primary" : "btn"}
+                className="btn"
                 onClick={() =>
-                  !lastBuy && budget ? askConfirm(true) : move("End turn")
+                  canSpendCoins ? askConfirm(true) : move("End turn")
                 }
               >
                 End turn
@@ -889,8 +891,6 @@ function Board({
                 ) : (
                   "Tap an Action in your hand to play it"
                 )
-              ) : lastBuy ? (
-                <>Bought {me.top} · Undo or end your turn</>
               ) : q?.kind === "buy" ? (
                 choices.supply.size === 0 ? (
                   "No affordable cards · End your turn"
@@ -1313,9 +1313,10 @@ function App() {
               involving another player clears your undo history.
             </p>
             <p>
-              Tap <b>End turn</b> to finish, even after your last buy. Your hand
-              and played cards are discarded. Draw five more. Your discard pile
-              gets shuffled back in when you need more cards.
+              Your turn ends automatically after your last buy or when you can’t
+              afford any available cards. Tap <b>End turn</b> to finish early.
+              Cleanup discards your hand and played cards and draws five more.
+              You can’t undo a purchase that ends your turn.
             </p>
             <h3>
               <Shield />

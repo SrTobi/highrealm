@@ -154,28 +154,20 @@ try {
     }).observe(document.querySelector(".flight-layer"), { childList: true });
   });
   const undo = active.getByRole("button", { name: "Undo", exact: true });
-  const end = active.getByRole("button", { name: "End turn", exact: true });
   assert.ok(await undo.isDisabled());
   await active.locator('.hand [aria-label="Copper"]').first().click();
   await active.locator(".played").filter({ hasText: "Copper" }).waitFor();
-  assert.equal(await active.locator(".hand .tile").count(), 4);
-  await active.locator(".kingdom [aria-label=Cellar].active").click();
-  assert.equal(await active.locator("dialog[open]").count(), 0);
-  await active.getByText("Bought Cellar", { exact: false }).first().waitFor();
-  assert.equal(
-    await other.getByRole("button", { name: "Undo", exact: true }).count(),
-    0,
-  );
-  await undo.click();
-  await active.locator(".kingdom [aria-label=Cellar].active").waitFor();
   assert.equal(await active.locator(".hand .tile").count(), 4);
   await undo.click();
   await active.locator(".hand .tile").nth(4).waitFor();
   assert.ok(await undo.isDisabled());
   await active.locator(".kingdom [aria-label=Cellar].active").click();
-  await active.locator(".hint").filter({ hasText: "Bought Cellar" }).waitFor();
-  await end.click();
   await other.locator('[data-choice="buy"]').waitFor();
+  assert.equal(await active.locator("dialog[open]").count(), 0);
+  assert.equal(await undo.count(), 0);
+  assert.ok(
+    await other.getByRole("button", { name: "Undo", exact: true }).isDisabled(),
+  );
   await active.waitForFunction(
     () =>
       window.flights.includes("Copper") && window.flights.includes("Cellar"),
@@ -192,8 +184,6 @@ try {
   // Buy another Cellar. Both must appear within the next three draws.
   await active.locator(".kingdom [aria-label=Cellar].active").click();
   for (let turn = 0; turn < 3; turn++) {
-    await active.locator(".hint").filter({ hasText: "Bought" }).waitFor();
-    await end.click();
     await active.locator(".recap-popup").waitFor();
     await active.getByLabel("Dismiss AI recap").click();
     if (await active.locator(".hand [aria-label=Cellar].active").count()) break;

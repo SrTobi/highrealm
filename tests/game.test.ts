@@ -50,8 +50,8 @@ test("setup, private hands, stale commands and buying", () => {
   move(g, "Play treasures");
   assert.equal(g.move(0, previous, "Estate"), false);
   move(g, "Estate");
-  assert.equal(g.turn, 0);
-  move(g, "End turn");
+  assert.equal(g.players[0].turns, 1);
+  assert.equal(g.view(0).canUndo, false);
   assert.equal(g.turn, 1);
   assert.equal(score(g.players[0]), 4);
 });
@@ -181,11 +181,22 @@ test("AI plays full games across presets and mixed Kingdoms without losing cards
     Math.random = random;
   }
 });
-test("AI passes when even the free piles are gone", () => {
+test("a bot purchase is recapped even when control returns to that bot immediately", () => {
+  const g = fixture();
+  g.supply.Copper = g.supply.Curse = 0;
+  g.players[1].hand = ["Estate"];
+  assert.ok(g.move(0, g.revision, "Estate", true));
+  assert.equal(g.turn, 0);
+  assert.equal(g.recaps[0].turn, 1);
+  assert.deepEqual(g.recaps[0].bought, ["Estate"]);
+});
+
+test("a player with no actions or affordable piles passes automatically", () => {
   const g = fixture();
   g.supply.Copper = g.supply.Curse = 0;
   g.players[1].hand = ["Estate"];
   move(g, "End turn");
-  assert.deepEqual(g.prompt?.options, ["End turn"]);
-  assert.equal(botMove(g), "End turn");
+  assert.equal(g.players[1].turns, 1);
+  assert.equal(g.prompt?.seat, 0);
+  assert.equal(g.view(0).canUndo, false);
 });

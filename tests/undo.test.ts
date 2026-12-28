@@ -23,20 +23,23 @@ function turn(hand: string[], deck = ["Copper", "Estate", "Copper"]) {
 
 test("undo restores the payment, supply, prompt and log across multiple buys", () => {
   const { g, move, state, locked } = turn([
+    "Festival",
     "Bridge",
     "Gold",
     "Silver",
     "Copper",
   ]);
   const initial = state();
+  move("Festival");
+  const festival = state();
   move("Bridge");
   const discounted = state();
   move("Silver");
   const first = state();
   assert.ok(!g.prompt?.options.includes("Play Gold"));
   move("Duchy");
-  assert.equal(g.buys, 0);
-  assert.deepEqual(g.prompt?.options, ["End turn"]);
+  assert.equal(g.buys, 1);
+  assert.ok(g.prompt?.options.includes("Copper"));
   assert.ok(g.view(0).canUndo);
   assert.equal(g.view(1).canUndo, false);
   const rev = g.revision;
@@ -49,6 +52,8 @@ test("undo restores the payment, supply, prompt and log across multiple buys", (
   move("Undo");
   assert.deepEqual(state(), discounted);
   move("Undo");
+  assert.deepEqual(state(), festival);
+  move("Undo");
   assert.deepEqual(state(), initial);
   locked();
 });
@@ -58,9 +63,6 @@ test("skipping actions and playing Treasures can be stepped back before cleanup"
   const initial = state();
   move("Skip actions");
   move("Play Gold");
-  move("Estate");
-  assert.equal(g.coins, 1);
-  move("Undo");
   assert.equal(g.coins, 3);
   move("Undo");
   assert.equal(g.prompt?.kind, "buy");
@@ -72,7 +74,6 @@ test("skipping actions and playing Treasures can be stepped back before cleanup"
   assert.deepEqual(state(), initial);
   move("Skip actions");
   move("Silver");
-  move("End turn");
   assert.equal(g.turn, 1);
   assert.equal(g.move(1, g.revision, "Undo"), false);
   assert.equal(g.move(0, g.revision, "Undo"), false);
@@ -174,15 +175,44 @@ test("attacks cannot probe reactions or reverse another player's choices", () =>
   noReaction.locked();
 });
 
-test("the last Province can be returned only before final scoring", () => {
+test("an extra buy keeps free piles available, but a final buy ends the turn", () => {
+  const { g, move } = turn(["Festival"]);
+  move("Festival");
+  move("Estate");
+  assert.equal(g.buys, 1);
+  assert.equal(g.coins, 0);
+  assert.ok(g.view(0).canUndo);
+  assert.ok(g.prompt?.options.includes("Copper"));
+  move("Copper");
+  assert.equal(g.turn, 1);
+  assert.equal(g.players[0].turns, 1);
+  assert.equal(g.view(0).canUndo, false);
+});
+
+test("cleanup skips an unusable extra buy and clears undo even when the next seat passes", () => {
+  const { g, move, locked } = turn(
+    ["Festival"],
+    ["Gold", "Silver", "Estate", "Estate", "Estate"],
+  );
+  g.supply.Copper = g.supply.Curse = 0;
+  g.players[1].hand = ["Estate"];
+  move("Festival");
+  move("Estate");
+  assert.equal(g.turn, 0);
+  assert.deepEqual(
+    g.players.map((p) => p.turns),
+    [1, 2],
+  );
+  assert.equal(g.prompt?.kind, "buy");
+  assert.ok(g.prompt?.options.includes("Play Gold"));
+  locked();
+});
+
+test("a final buy that empties the Province pile immediately scores the game", () => {
   const { g, move } = turn(["Gold", "Gold", "Silver"]);
   g.supply.Province = 1;
   move("Province");
-  assert.equal(g.winners.length, 0);
-  move("Undo");
-  assert.equal(g.supply.Province, 1);
-  move("Province");
-  move("End turn");
+  assert.equal(g.supply.Province, 0);
   assert.ok(g.winners.length);
   assert.equal(g.move(0, g.revision, "Undo"), false);
 });

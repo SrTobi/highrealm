@@ -39,15 +39,17 @@ try {
     await p.locator('[data-choice="buy"]').waitFor();
     if (await p.locator(".recap-popup").count())
       await p.getByLabel("Dismiss AI recap").click();
-    await p.locator(".basics [aria-label=Estate].active").click();
-    await p.locator(".hint").filter({ hasText: "Bought Estate" }).waitFor();
+    await p.locator(".hand [aria-label=Copper].active").first().click();
     const undo = p.getByRole("button", { name: "Undo", exact: true });
     assert.ok(await undo.isEnabled());
     await undo.click();
     assert.equal(await p.locator(".hand .tile").count(), 5);
     assert.ok(await undo.isDisabled());
     await p.locator(".basics [aria-label=Estate].active").click();
-    await p.getByRole("button", { name: "End turn", exact: true }).click();
+    assert.equal(
+      await p.getByRole("button", { name: "End turn", exact: true }).count(),
+      0,
+    );
     await p.locator(".recap-popup").waitFor();
     await p.locator('[data-choice="buy"]').waitFor();
     await p.getByLabel("Dismiss AI recap").click();

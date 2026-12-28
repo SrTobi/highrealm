@@ -224,22 +224,21 @@ export class Game {
     }
     if (!this.prompt.options.includes(value)) return false;
     const active = this.turn;
+    const completedTurns = this.current.turns;
     const phase = this.prompt.kind;
     if (byBot || seat !== active || value === "End turn")
       this.history.length = 0;
     else if (phase === "action" || phase === "buy")
       this.history.push(this.checkpoint(phase));
     this.advance(value);
-    if (this.prompt?.seat !== active || this.turn !== active)
-      this.history.length = 0;
-    // Attack responses may come from a different seat. Only the player
-    // ending their own buy phase can complete a turn.
-    if (this.turn !== active || this.winners.length) {
+    if (this.prompt?.seat !== active) this.history.length = 0;
+    // Automatic passes can return control to the same seat on a new turn.
+    if (this.players[active].turns !== completedTurns) {
       if (byBot && seat === active) {
         this.recaps.unshift({
           id: this.revision,
           seat: active,
-          turn: this.players[active].turns,
+          turn: completedTurns + 1,
           played: this.playedThisTurn,
           bought: this.boughtThisTurn,
         });
@@ -347,6 +346,7 @@ export class Game {
     return n;
   }
   *run(phase: "start" | "action" | "buy" = "start"): Steps {
+    let autoPasses = 0;
     while (true) {
       const p = this.current;
       if (phase === "start") {
@@ -355,6 +355,7 @@ export class Game {
         this.note(p.name + " · Turn " + (p.turns + 1));
       }
       while (phase !== "buy" && this.actions && p.hand.some(action)) {
+        autoPasses = 0;
         const c = yield* this.ask(p, "action", "Play an Action", [
           ...p.hand.filter(action),
           ...p.hand.filter(treasure).map((name) => "Play " + name),
@@ -377,6 +378,13 @@ export class Game {
         const money = p.hand.filter(treasure);
         const budget = this.coins + treasureCoins(money, this.silverBonus);
         const affordable = this.available.filter((c) => this.cost(c) <= budget);
+        // Include free purchases. If nobody can act for a full circuit,
+        // yield control instead of spinning forever on a stalled table.
+        if (!affordable.length && autoPasses < this.players.length) {
+          autoPasses++;
+          break;
+        }
+        autoPasses = 0;
         const choice = yield* this.ask(p, "buy", "Buy from the supply", [
           ...affordable,
           ...(!bought && money.length
@@ -402,9 +410,7 @@ export class Game {
           this.gain(p, choice);
         }
       }
-      // Leave the last human purchase reversible until cleanup draws a new hand.
-      if (!this.buys && this.history.length)
-        yield* this.ask(p, "buy", "Finish your turn", ["End turn"]);
+      this.history.length = 0;
       p.discard.push(...p.played.splice(0), ...p.hand.splice(0));
       this.draw(p, 5);
       p.turns++;
