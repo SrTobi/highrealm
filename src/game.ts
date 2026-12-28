@@ -1,0 +1,920 @@
+import type { Recap } from "./turns.ts";
+import { basic, cards, is, shuffle, sorted } from "./cards.ts";
+
+export type Player = {
+  name: string;
+  hand: string[];
+  deck: string[];
+  discard: string[];
+  played: string[];
+  turns: number;
+};
+export type Prompt = {
+  seat: number;
+  kind: string;
+  title: string;
+  options: string[];
+  source: string;
+  context: string;
+};
+type Steps<T = void> = Generator<Prompt, T, string>;
+
+export function owned(p: Player) {
+  return [...p.hand, ...p.discard, ...p.deck, ...p.played];
+}
+export function score(p: Player) {
+  const list = owned(p);
+  const duchies = list.filter((c) => c === "Duchy").length;
+  return list.reduce(
+    (n, c) =>
+      n +
+      (c === "Gardens"
+        ? Math.floor(list.length / 10)
+        : c === "Duke"
+          ? duchies
+          : cards[c].vp),
+    0,
+  );
+}
+export function remove(list: string[], c: string) {
+  const i = list.indexOf(c);
+  if (i < 0) throw Error("Missing " + c);
+  list.splice(i, 1);
+}
+function take(p: Player, n: number) {
+  if (p.deck.length < n) p.deck.push(...shuffle(p.discard.splice(0)));
+  return p.deck.splice(0, n);
+}
+function draw(p: Player, n: number) {
+  p.hand.push(...take(p, n));
+}
+const action = (c: string) => is(c, "Action");
+const treasure = (c: string) => is(c, "Treasure");
+const victory = (c: string) => is(c, "Victory");
+
+function treasureCoins(money: string[], silverBonus: number) {
+  return (
+    money.reduce((sum, c) => sum + cards[c].coins, 0) +
+    (money.includes("Silver") ? silverBonus : 0)
+  );
+}
+
+// Keep the shortest payment at each reachable total below the target.
+// Group equal treasures so the first Silver always includes every Merchant.
+export function payment(
+  money: string[],
+  needed: number,
+  silverBonus: number,
+): string[] {
+  if (needed <= 0) return [];
+  const counts = new Map<string, number>();
+  for (const name of money) counts.set(name, (counts.get(name) ?? 0) + 1);
+  const plans = new Map<number, string[]>([[0, []]]);
+  let bestTotal = Infinity;
+  let best: string[] | undefined;
+  for (const [name, count] of counts) {
+    for (const [subtotal, used] of [...plans]) {
+      const bonus = name === "Silver" ? silverBonus : 0;
+      for (let n = 1; n <= count; n++) {
+        const total = subtotal + n * cards[name].coins + bonus;
+        const plan = [...used, ...Array<string>(n).fill(name)];
+        if (total >= needed) {
+          if (
+            total < bestTotal ||
+            (total === bestTotal && best && plan.length < best.length)
+          ) {
+            bestTotal = total;
+            best = plan;
+          }
+          break;
+        }
+        const previous = plans.get(total);
+        if (!previous || plan.length < previous.length) plans.set(total, plan);
+      }
+    }
+  }
+  if (!best) throw new Error("Insufficient treasure for purchase");
+  return best;
+}
+
+// All choices, including mid-attack reactions, suspend the same server-side turn.
+export class Game {
+  players: Player[];
+  supply: Record<string, number> = {};
+  trash: string[] = [];
+  log: string[] = [];
+  turn = 0;
+  actions = 1;
+  coins = 0;
+  buys = 1;
+  discount = 0;
+  playedActions = 0;
+  merchants = 0;
+  prompt: Prompt | null = null;
+  revision = 0;
+  winners: number[] = [];
+  recaps: Recap[] = [];
+  private playedThisTurn: string[] = [];
+  private boughtThisTurn: string[] = [];
+  private flow: Steps;
+  constructor(
+    names: string[],
+    set: string[],
+    first = Math.floor(Math.random() * names.length),
+  ) {
+    this.turn = first;
+    this.players = names.map((name) => {
+      const p = {
+        name,
+        deck: shuffle([...Array(7).fill("Copper"), ...Array(3).fill("Estate")]),
+        hand: [],
+        discard: [],
+        played: [],
+        turns: 0,
+      };
+      draw(p, 5);
+      return p;
+    });
+    for (const c of [...basic, ...sorted(set)])
+      this.supply[c] = victory(c) ? (names.length === 2 ? 8 : 12) : 10;
+    Object.assign(this.supply, {
+      Copper: 60 - 7 * names.length,
+      Silver: 40,
+      Gold: 30,
+      Curse: 10 * (names.length - 1),
+    });
+    this.flow = this.run();
+    this.advance("");
+  }
+  get current() {
+    return this.players[this.turn];
+  }
+  private get silverBonus() {
+    return this.current.played.includes("Silver") ? 0 : this.merchants;
+  }
+  private playTreasures(names: string[]) {
+    const p = this.current;
+    this.coins += treasureCoins(names, this.silverBonus);
+    for (const name of names) {
+      remove(p.hand, name);
+      this.playedThisTurn.push(name);
+      p.played.push(name);
+    }
+  }
+  get empty() {
+    return Object.values(this.supply).filter((n) => !n).length;
+  }
+  get available() {
+    return Object.keys(this.supply).filter((c) => this.supply[c] > 0);
+  }
+  cost(c: string) {
+    return Math.max(0, cards[c].cost - this.discount);
+  }
+  note(message: string) {
+    this.log = [message, ...this.log.slice(0, 119)];
+  }
+  private advance(value: string) {
+    const next = this.flow.next(value);
+    this.prompt = next.done ? null : next.value;
+    this.revision++;
+  }
+  move(seat: number, revision: number, value: string, byBot = false) {
+    if (
+      this.revision !== revision ||
+      !this.prompt ||
+      this.prompt.seat !== seat ||
+      !this.prompt.options.includes(value)
+    )
+      return false;
+    const active = this.turn;
+    this.advance(value);
+    // Attack responses may come from a different seat. Only the player
+    // ending their own buy phase can complete a turn.
+    if (this.turn !== active || this.winners.length) {
+      if (byBot && seat === active) {
+        this.recaps.unshift({
+          id: this.revision,
+          seat: active,
+          turn: this.players[active].turns,
+          played: this.playedThisTurn,
+          bought: this.boughtThisTurn,
+        });
+        this.recaps.length = Math.min(12, this.recaps.length);
+      }
+      this.playedThisTurn = [];
+      this.boughtThisTurn = [];
+    }
+    return true;
+  }
+  view(index: number) {
+    const p = this.players[index];
+    return {
+      turn: this.turn,
+      recaps: this.recaps,
+      revision: this.revision,
+      hand: p.hand,
+      supply: this.supply,
+      trash: this.trash,
+      actions: this.actions,
+      coins: this.coins,
+      handCoins:
+        this.prompt?.kind === "buy" && this.prompt.seat === index
+          ? treasureCoins(p.hand.filter(treasure), this.silverBonus)
+          : 0,
+      buys: this.buys,
+      discount: this.discount,
+      log: this.log,
+      prompt: this.prompt?.seat === index ? this.prompt : null,
+      waiting: this.prompt?.seat,
+      phase: this.prompt?.kind,
+      winners: this.winners,
+      players: this.players.map((q, i) => ({
+        name: q.name,
+        turns: q.turns,
+        hand: q.hand.length,
+        deck: q.deck.length,
+        discard: q.discard.length,
+        top: q.discard.at(-1),
+        played: q.played,
+        vp: this.winners.length || i === index ? score(q) : null,
+        collection: this.winners.length ? sorted(owned(q)) : undefined,
+      })),
+    };
+  }
+  *ask(
+    p: Player,
+    kind: string,
+    title: string,
+    options: string[],
+    source = "",
+    context = "",
+  ): Steps<string> {
+    if (!options.length) return "";
+    return yield {
+      seat: this.players.indexOf(p),
+      kind,
+      title,
+      options: [...new Set(options)],
+      source,
+      context,
+    };
+  }
+  gain(p: Player, c: string, where: "deck" | "discard" | "hand" = "discard") {
+    if (!this.supply[c]) return;
+    this.supply[c]--;
+    if (where === "deck") p.deck.unshift(c);
+    else p[where].push(c);
+    this.note(p.name + " gained " + c + ".");
+  }
+  *select(
+    p: Player,
+    source: string,
+    kind: "trash" | "discard",
+    count: number,
+    optional = false,
+  ): Steps<number> {
+    let n = 0;
+    while (n < count && p.hand.length) {
+      const c = yield* this.ask(
+        p,
+        kind,
+        (kind === "trash" ? "Trash" : "Discard") +
+          " a card (" +
+          (n + 1) +
+          " of " +
+          count +
+          ")",
+        [...p.hand, ...(optional ? ["Done"] : [])],
+        source,
+      );
+      if (c === "Done") break;
+      remove(p.hand, c);
+      if (kind === "trash") {
+        this.trash.push(c);
+        this.note(p.name + " trashed " + c + ".");
+      } else p.discard.push(c);
+      n++;
+    }
+    return n;
+  }
+  *run(): Steps {
+    while (true) {
+      const p = this.current;
+      this.coins = this.discount = this.merchants = this.playedActions = 0;
+      this.buys = this.actions = 1;
+      this.note(p.name + " · Turn " + (p.turns + 1));
+      while (this.actions && p.hand.some(action)) {
+        const c = yield* this.ask(p, "action", "Play an Action", [
+          ...p.hand.filter(action),
+          "Skip actions",
+        ]);
+        if (c === "Skip actions") break;
+        this.actions--;
+        remove(p.hand, c);
+        p.played.push(c);
+        yield* this.play(c);
+      }
+      let bought = false;
+      while (this.buys) {
+        const money = p.hand.filter(treasure);
+        const budget = this.coins + treasureCoins(money, this.silverBonus);
+        const affordable = this.available.filter((c) => this.cost(c) <= budget);
+        const choice = yield* this.ask(p, "buy", "Buy from the supply", [
+          ...affordable,
+          ...(!bought && money.length
+            ? [...money.map((c) => "Play " + c), "Play treasures"]
+            : []),
+          "End turn",
+        ]);
+        if (choice === "End turn") break;
+        if (choice.startsWith("Play ")) {
+          this.playTreasures(
+            choice === "Play treasures" ? money : [choice.slice(5)],
+          );
+        } else {
+          // Reserve only the treasures needed for this purchase. The remaining
+          // buying power is still available for additional buys this turn.
+          this.playTreasures(
+            payment(money, this.cost(choice) - this.coins, this.silverBonus),
+          );
+          this.coins -= this.cost(choice);
+          this.buys--;
+          bought = true;
+          this.boughtThisTurn.push(choice);
+          this.gain(p, choice);
+        }
+      }
+      p.discard.push(...p.played.splice(0), ...p.hand.splice(0));
+      draw(p, 5);
+      p.turns++;
+      if (!this.supply.Province || this.empty >= 3) {
+        const points = this.players.map(score);
+        const best = Math.max(...points);
+        const tie = this.players
+          .map((_, i) => i)
+          .filter((i) => points[i] === best);
+        const fewest = Math.min(...tie.map((i) => this.players[i].turns));
+        this.winners = tie.filter((i) => this.players[i].turns === fewest);
+        return;
+      }
+      this.turn = (this.turn + 1) % this.players.length;
+    }
+  }
+  *react(q: Player, c: string): Steps<boolean> {
+    let blocked = false;
+    while (true) {
+      const opts = [];
+      if (!blocked && q.hand.includes("Moat")) opts.push("Reveal Moat");
+      if (q.hand.length >= 5 && q.hand.includes("Diplomat"))
+        opts.push("Reveal Diplomat");
+      if (!opts.length) break;
+      const response = yield* this.ask(
+        q,
+        "reaction",
+        this.current.name + " played " + c,
+        [...opts, "Pass"],
+        c,
+      );
+      if (response === "Pass") break;
+      this.note(q.name + " revealed " + response.slice(7) + ".");
+      if (response === "Reveal Moat") blocked = true;
+      else {
+        draw(q, 2);
+        yield* this.select(q, "Diplomat", "discard", 3);
+      }
+    }
+    return blocked;
+  }
+  *reorder(p: Player, c: string, list: string[]): Steps {
+    const ordered: string[] = [];
+    while (list.length > 1) {
+      const t = yield* this.ask(
+        p,
+        "order",
+        "Choose the next card from the top",
+        list,
+        c,
+      );
+      remove(list, t);
+      ordered.push(t);
+    }
+    p.deck.unshift(...ordered, ...list);
+  }
+  *play(c: string, replay = false): Steps<boolean> {
+    const p = this.current,
+      d = cards[c],
+      h = p.hand;
+    this.playedThisTurn.push(c);
+    this.note(p.name + " played " + c + ".");
+    this.playedActions++;
+    const others = [
+      ...this.players.slice(this.turn + 1),
+      ...this.players.slice(0, this.turn),
+    ];
+    const targets: Player[] = [];
+    if (is(c, "Attack"))
+      for (const q of others) if (!(yield* this.react(q, c))) targets.push(q);
+    draw(p, d.draw);
+    this.actions += d.actions;
+    this.coins += d.coins;
+    this.buys += d.buys;
+    const choose = (
+      kind: string,
+      title: string,
+      opts: string[],
+      context = "",
+    ) => this.ask(p, kind, title, opts, c, context);
+    const upto = (n: number) => this.available.filter((t) => this.cost(t) <= n);
+    const bonus = (b: string) => {
+      if (b === "+1 action") this.actions++;
+      if (b === "+1 buy") this.buys++;
+      if (b === "+3 coins") this.coins += 3;
+      if (b === "+1 coin") this.coins++;
+      if (b === "+1 card") draw(p, 1);
+      if (b === "Gain Gold") this.gain(p, "Gold");
+    };
+    switch (c) {
+      case "Cellar":
+        draw(p, yield* this.select(p, c, "discard", h.length, true));
+        break;
+      case "Chapel":
+        yield* this.select(p, c, "trash", 4, true);
+        break;
+      case "Moneylender":
+        if (
+          h.includes("Copper") &&
+          (yield* choose("money", "Trade a Copper for 3 coins?", [
+            "Trash Copper",
+            "Pass",
+          ])) === "Trash Copper"
+        ) {
+          remove(h, "Copper");
+          this.trash.push("Copper");
+          this.coins += 3;
+        }
+        break;
+      case "Council Room":
+        for (const q of others) draw(q, 1);
+        break;
+      case "Merchant":
+        this.merchants++;
+        break;
+      case "Militia":
+        for (const q of targets)
+          yield* this.select(q, c, "discard", q.hand.length - 3);
+        break;
+      case "Witch":
+        for (const q of targets) this.gain(q, "Curse");
+        break;
+      case "Poacher":
+        yield* this.select(p, c, "discard", this.empty);
+        break;
+      case "Bureaucrat":
+        this.gain(p, "Silver", "deck");
+        for (const q of targets) {
+          const t = yield* this.ask(
+            q,
+            "top",
+            "Put a Victory card on your deck",
+            q.hand.filter(victory),
+            c,
+          );
+          if (t) {
+            remove(q.hand, t);
+            q.deck.unshift(t);
+            this.note(q.name + " revealed " + t + ".");
+          } else
+            this.note(
+              q.name +
+                " showed " +
+                (q.hand.join(", ") || "an empty hand") +
+                ".",
+            );
+        }
+        break;
+      case "Bandit":
+        this.gain(p, "Gold");
+        for (const q of targets) {
+          const list = take(q, 2);
+          this.note(
+            q.name + " showed " + (list.join(", ") || "no cards") + ".",
+          );
+          const opts = list.filter((t) => treasure(t) && t !== "Copper");
+          const t =
+            opts.length > 1
+              ? yield* this.ask(q, "trash", "Trash one Treasure", opts, c)
+              : opts[0];
+          if (t) {
+            remove(list, t);
+            this.trash.push(t);
+            this.note(q.name + " trashed " + t + ".");
+          }
+          q.discard.push(...list);
+        }
+        break;
+      case "Workshop":
+      case "Ironworks":
+      case "Artisan": {
+        const t = yield* choose(
+          "gain",
+          "Gain a card costing up to " + (c === "Artisan" ? 5 : 4),
+          upto(c === "Artisan" ? 5 : 4),
+        );
+        this.gain(p, t, c === "Artisan" ? "hand" : "discard");
+        if (c === "Ironworks" && t) {
+          if (action(t)) this.actions++;
+          if (treasure(t)) this.coins++;
+          if (victory(t)) draw(p, 1);
+        }
+        if (c !== "Artisan") break;
+      }
+      // Artisan finishes in the same way as Courtyard.
+      case "Courtyard":
+      case "Secret Passage": {
+        const t = yield* choose(
+          "top",
+          c === "Secret Passage"
+            ? "Return a card to your deck"
+            : "Place a card on your deck",
+          h,
+        );
+        if (t) {
+          remove(h, t);
+          const pos =
+            c === "Secret Passage"
+              ? Number(
+                  yield* choose(
+                    "position",
+                    "Choose depth (0 is the top)",
+                    Array.from({ length: p.deck.length + 1 }, (_, i) =>
+                      String(i),
+                    ),
+                    t,
+                  ),
+                )
+              : 0;
+          p.deck.splice(pos, 0, t);
+        }
+        break;
+      }
+      case "Mine":
+      case "Remodel":
+      case "Upgrade":
+      case "Replace": {
+        const mine = c === "Mine",
+          upgrade = c === "Upgrade";
+        if (mine && !h.some(treasure)) break;
+        const t = yield* choose(
+          "trade",
+          "Choose a card to trash",
+          mine ? [...h.filter(treasure), "Pass"] : h,
+        );
+        if (!t || t === "Pass") break;
+        remove(h, t);
+        this.trash.push(t);
+        this.note(p.name + " trashed " + t + ".");
+        const cap = this.cost(t) + (mine ? 3 : upgrade ? 1 : 2);
+        const opts = upto(cap).filter(
+          (x) => (!mine || treasure(x)) && (!upgrade || this.cost(x) === cap),
+        );
+        const next = yield* choose(
+          "gain",
+          "Gain " +
+            (mine ? "a Treasure" : "a card") +
+            " costing " +
+            (upgrade ? "exactly " : "up to ") +
+            cap,
+          opts,
+        );
+        if (next) {
+          this.gain(
+            p,
+            next,
+            mine
+              ? "hand"
+              : c === "Replace" && (action(next) || treasure(next))
+                ? "deck"
+                : "discard",
+          );
+          if (c === "Replace" && victory(next))
+            for (const q of targets) this.gain(q, "Curse");
+        }
+        break;
+      }
+      case "Harbinger": {
+        if (p.discard.length) {
+          const t = yield* choose(
+            "recover",
+            "Place a discarded card on your deck?",
+            [...p.discard, "Pass"],
+          );
+          if (t !== "Pass") {
+            remove(p.discard, t);
+            p.deck.unshift(t);
+          }
+        }
+        break;
+      }
+      case "Sentry": {
+        const list = take(p, 2),
+          keep: string[] = [];
+        for (const t of list) {
+          const v = yield* choose(
+            "inspect",
+            "Inspecting " + list.join(" and ") + ". What happens to " + t + "?",
+            ["Keep", "Discard", "Trash"],
+            t,
+          );
+          if (v === "Trash") {
+            this.trash.push(t);
+            this.note(p.name + " trashed " + t + ".");
+          } else if (v === "Discard") p.discard.push(t);
+          else keep.push(t);
+        }
+        yield* this.reorder(p, c, keep);
+        break;
+      }
+      case "Library": {
+        const aside: string[] = [];
+        while (h.length < 7) {
+          const t = take(p, 1)[0];
+          if (!t) break;
+          if (
+            action(t) &&
+            (yield* choose(
+              "library",
+              "Draw " + t + "?",
+              ["Keep", "Set aside"],
+              t,
+            )) === "Set aside"
+          )
+            aside.push(t);
+          else h.push(t);
+        }
+        p.discard.push(...aside);
+        break;
+      }
+      case "Throne Room": {
+        if (!h.some(action)) break;
+        const t = yield* choose("double", "Play an Action twice?", [
+          ...h.filter(action),
+          "Pass",
+        ]);
+        if (t !== "Pass") {
+          remove(h, t);
+          p.played.push(t);
+          const trashed = yield* this.play(t);
+          yield* this.play(t, trashed);
+        }
+        break;
+      }
+      case "Vassal": {
+        const t = take(p, 1)[0];
+        if (!t) break;
+        p.discard.push(t);
+        this.note(p.name + " discarded " + t + ".");
+        if (
+          action(t) &&
+          (yield* choose(
+            "vassal",
+            "Play " + t + " now?",
+            ["Play", "Pass"],
+            t,
+          )) === "Play"
+        ) {
+          p.discard.pop();
+          p.played.push(t);
+          yield* this.play(t);
+        }
+        break;
+      }
+      case "Bridge":
+        this.discount++;
+        break;
+      case "Diplomat":
+        if (h.length <= 5) this.actions += 2;
+        break;
+      case "Conspirator":
+        if (this.playedActions >= 3) {
+          this.actions++;
+          draw(p, 1);
+        }
+        break;
+      case "Shanty Town":
+        this.note(
+          p.name + " revealed " + (h.join(", ") || "an empty hand") + ".",
+        );
+        if (!h.some(action)) draw(p, 2);
+        break;
+      case "Baron":
+        if (
+          h.includes("Estate") &&
+          (yield* choose("baron", "Discard an Estate for 4 coins?", [
+            "Discard Estate",
+            "Gain Estate",
+          ])) === "Discard Estate"
+        ) {
+          remove(h, "Estate");
+          p.discard.push("Estate");
+          this.coins += 4;
+        } else this.gain(p, "Estate");
+        break;
+      case "Mining Village":
+        if (
+          !replay &&
+          (yield* choose("village", "Trash this Mining Village for 2 coins?", [
+            "Keep",
+            "Trash",
+          ])) === "Trash"
+        ) {
+          remove(p.played, c);
+          this.trash.push(c);
+          this.coins += 2;
+          return true;
+        }
+        break;
+      case "Mill":
+        if (
+          h.length &&
+          (yield* choose("mill", "Discard two cards for 2 coins?", [
+            "Discard",
+            "Pass",
+          ])) === "Discard" &&
+          (yield* this.select(p, c, "discard", 2)) === 2
+        )
+          this.coins += 2;
+        break;
+      case "Steward": {
+        const b = yield* choose("steward", "Choose a benefit", [
+          "Draw two",
+          "+2 coins",
+          "Trash two",
+        ]);
+        if (b === "Draw two") draw(p, 2);
+        else if (b === "Trash two") yield* this.select(p, c, "trash", 2);
+        else this.coins += 2;
+        break;
+      }
+      case "Nobles":
+        if (
+          (yield* choose("nobles", "Choose a benefit", [
+            "Draw three",
+            "+2 actions",
+          ])) === "Draw three"
+        )
+          draw(p, 3);
+        else this.actions += 2;
+        break;
+      case "Pawn":
+      case "Courtier": {
+        let count = 2,
+          opts = ["+1 card", "+1 action", "+1 coin", "+1 buy"];
+        if (c === "Courtier") {
+          const t = yield* choose("show", "Reveal a card for bonuses", h);
+          if (!t) break;
+          this.note(p.name + " revealed " + t + ".");
+          count = cards[t].types.length;
+          opts = ["+1 action", "+1 buy", "+3 coins", "Gain Gold"];
+        }
+        const selected: string[] = [];
+        while (count--) {
+          const b = yield* choose(
+            "bonus",
+            "Choose " + (count + 1) + " more",
+            opts,
+          );
+          selected.push(b);
+          remove(opts, b);
+        }
+        selected.forEach(bonus);
+        break;
+      }
+      case "Lurker": {
+        const available = this.available.filter(action),
+          trashed = this.trash.filter(action);
+        const b = yield* choose("lurker", "Choose an Action source", [
+          "Trash from supply",
+          "Gain from trash",
+        ]);
+        if (b === "Trash from supply") {
+          const t = yield* choose(
+            "destroy",
+            "Trash an Action pile card",
+            available,
+          );
+          if (t) {
+            this.supply[t]--;
+            this.trash.push(t);
+            this.note(p.name + " trashed " + t + ".");
+          }
+        } else {
+          const t = yield* choose(
+            "gain",
+            "Take an Action from the trash",
+            trashed,
+          );
+          if (t) {
+            remove(this.trash, t);
+            p.discard.push(t);
+            this.note(p.name + " recovered " + t + ".");
+          }
+        }
+        break;
+      }
+      case "Masquerade": {
+        const circle = [p, ...others].filter((q) => q.hand.length);
+        const gifts: string[] = [];
+        for (const q of circle)
+          gifts.push(
+            yield* this.ask(
+              q,
+              "pass",
+              "Pass a card to the next player",
+              q.hand,
+              c,
+            ),
+          );
+        circle.forEach((q, i) => {
+          remove(q.hand, gifts[i]);
+          circle[(i + 1) % circle.length].hand.push(gifts[i]);
+        });
+        yield* this.select(p, c, "trash", 1, true);
+        break;
+      }
+      case "Minion":
+        if (
+          (yield* choose("minion", "Choose a benefit", [
+            "+2 coins",
+            "Redraw hands",
+          ])) === "+2 coins"
+        )
+          this.coins += 2;
+        else
+          for (const q of [p, ...targets])
+            if (q === p || q.hand.length >= 5) {
+              q.discard.push(...q.hand.splice(0));
+              draw(q, 4);
+            }
+        break;
+      case "Patrol": {
+        const list = take(p, 4);
+        this.note(p.name + " revealed " + (list.join(", ") || "nothing") + ".");
+        const rest: string[] = [];
+        for (const t of list) (victory(t) || t === "Curse" ? h : rest).push(t);
+        yield* this.reorder(p, c, rest);
+        break;
+      }
+      case "Swindler":
+        for (const q of targets) {
+          const t = take(q, 1)[0];
+          if (!t) continue;
+          this.trash.push(t);
+          this.note(q.name + " trashed " + t + ".");
+          this.gain(
+            q,
+            yield* choose(
+              "swindle",
+              "Replace " + t + " for " + q.name,
+              this.available.filter((x) => this.cost(x) === this.cost(t)),
+            ),
+          );
+        }
+        break;
+      case "Torturer":
+        for (const q of targets) {
+          if (
+            (yield* this.ask(
+              q,
+              "torture",
+              "Choose your penalty",
+              ["Discard two", "Take Curse"],
+              c,
+            )) === "Discard two"
+          )
+            yield* this.select(q, c, "discard", 2);
+          else this.gain(q, "Curse", "hand");
+        }
+        break;
+      case "Trading Post":
+        if ((yield* this.select(p, c, "trash", 2)) === 2)
+          this.gain(p, "Silver", "hand");
+        break;
+      case "Wishing Well": {
+        const guess = yield* choose(
+          "guess",
+          "Name your top card",
+          Object.keys(this.supply),
+        );
+        const t = take(p, 1)[0];
+        if (t) {
+          this.note(p.name + " guessed " + guess + " and revealed " + t + ".");
+          if (t === guess) h.push(t);
+          else p.deck.unshift(t);
+        }
+        break;
+      }
+    }
+    return false;
+  }
+}
+export type GameView = ReturnType<Game["view"]>;

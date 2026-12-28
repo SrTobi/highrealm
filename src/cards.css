@@ -1,0 +1,701 @@
+/* Every face scales with its own width, from the hand to the inspection view. */
+.tile {
+  transition: box-shadow 0.16s;
+  display: block;
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  border-radius: 8px;
+  box-shadow: 0 3px 6px #0008;
+}
+.tile.empty > .face {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+.tile:hover,
+.tile:focus-visible,
+.tile.active,
+.tile.marked {
+  box-shadow:
+    0 0 0 2px #ffd884,
+    0 0 14px #f7bc4c66;
+}
+.tile.marked {
+  box-shadow: 0 0 0 3px #78e1be;
+}
+.hover-card {
+  position: fixed;
+  z-index: 20;
+  pointer-events: none;
+  width: min(340px, 57vh);
+  border-radius: 16px;
+  box-shadow:
+    0 12px 50px #000d,
+    0 0 0 1px #fde4aa;
+}
+.face {
+  --tint: #d9cdb5;
+  --light: #fff8e4;
+  --shade: #a89269;
+  --ink: #221b14;
+  container-type: inline-size;
+  display: block;
+  width: 100%;
+  font:
+    500 16px/1.2 Lora,
+    serif;
+  text-align: center;
+  color: var(--ink);
+}
+.face.Treasure {
+  --tint: #efc456;
+  --shade: #ad6926;
+  --light: #fff1a7;
+}
+.face.Victory {
+  --tint: #8fc592;
+  --shade: #508161;
+  --light: #e2f5c3;
+}
+.face.Curse {
+  --tint: #c59ae5;
+  --shade: #9165ab;
+  --light: #f5dcff;
+}
+.face.Reaction {
+  --tint: #94c8ed;
+  --shade: #487ca5;
+  --light: #deefff;
+}
+.face.Action.Victory {
+  --light: #fff6da;
+  --tint: #bad4a5;
+}
+.frame {
+  display: grid;
+  grid-template-rows: 11% 37% 41% 11%;
+  aspect-ratio: 2/3;
+  width: 100%;
+  padding: 3.4cqw;
+  position: relative;
+  border-radius: 5.2cqw;
+  overflow: hidden;
+  background: linear-gradient(
+    125deg,
+    #2c2d2b,
+    #10151c 24%,
+    #30291d 52%,
+    #11131b 80%
+  );
+  box-shadow:
+    inset 0 0 0 0.45cqw #ae894c,
+    inset 0 0 0 1.65cqw #161921,
+    inset 0 0 0 2cqw #bd9756;
+}
+.frame:before,
+.frame:after {
+  content: "";
+  position: absolute;
+  inset: 2.55cqw;
+  border: solid 0.38cqw #f6db95;
+  border-radius: 3cqw;
+  pointer-events: none;
+  z-index: 1;
+}
+.frame:after {
+  inset: 3.3cqw;
+  border-color: #5a4328;
+  border-radius: 2.3cqw;
+}
+.card-name,
+.card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  font-family: Cinzel, serif;
+  font-weight: 700;
+  line-height: 1;
+  background: linear-gradient(
+    96deg,
+    var(--shade) -8%,
+    var(--tint) 7%,
+    var(--light) 44%,
+    var(--tint) 93%,
+    var(--shade) 108%
+  );
+  box-shadow: inset 0 0 2.4cqw #69472260;
+}
+.card-name {
+  font-size: 8.4cqw;
+  letter-spacing: -0.02em;
+  border-radius: 2.4cqw 2.4cqw 0 0;
+}
+.card-name:before,
+.card-name:after {
+  content: "";
+  position: absolute;
+  left: 3cqw;
+  width: 1.75cqw;
+  height: 1.75cqw;
+  transform: rotate(45deg);
+  background: #8b652f;
+  box-shadow:
+    0 0 0 0.35cqw var(--light),
+    0 0 0 0.7cqw #936d38;
+}
+.card-name:after {
+  left: auto;
+  right: 3cqw;
+}
+.illustration {
+  position: relative;
+  display: block;
+  min-height: 0;
+  border-block: 0.8cqw solid #5b4127;
+}
+.illustration img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 42%;
+}
+.illustration img.portrait {
+  object-position: 50% 8%;
+}
+.illustration:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    inset 0 0 4cqw #160f06aa,
+    inset 0 0 0 0.38cqw #e4be71;
+  pointer-events: none;
+}
+.paper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(
+    ellipse at center,
+    #fffbee 12%,
+    #f8efd9 63%,
+    #e0cba2 115%
+  );
+  box-shadow: inset 0 0 4cqw #8a643640;
+  padding: 1cqw 3.6cqw;
+  border-bottom: 0.7cqw solid #75542b;
+  min-height: 0;
+}
+.paper:before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -0.45cqw;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: linear-gradient(145deg, #fff1b7, #996535);
+  width: 2.3cqw;
+  height: 2.3cqw;
+  box-shadow:
+    0 0 0 0.6cqw #493221,
+    0 0 0 0.95cqw #e2c47b;
+  z-index: 1;
+}
+.card-rules {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-wrap: pretty;
+}
+.card-rules strong {
+  font-weight: 700;
+}
+.face .card-rules {
+  font-size: 7.45cqw;
+  line-height: 1.21;
+  letter-spacing: -0.016em;
+}
+.face .bonus {
+  font-size: 8.2cqw;
+  line-height: 1.19;
+}
+.face.stats-only .bonus {
+  font-size: 9cqw;
+}
+.face.medium .card-rules {
+  font-size: 6.75cqw;
+}
+.face.long .card-rules {
+  font-size: 6cqw;
+  line-height: 1.16;
+}
+.face.dense .card-rules {
+  font-size: 5.65cqw;
+  line-height: 1.14;
+}
+.face:is(.long, .dense) .bonus {
+  font-size: 7.15cqw;
+}
+.face .bonus + .rule-line {
+  margin-top: 1.65cqw;
+}
+.face .rule-line + .rule-line {
+  margin-top: 0.65cqw;
+}
+.face.Reaction .rule-line:last-child {
+  padding-top: 1.35cqw;
+  margin-top: 1.35cqw;
+  border-top: 0.4cqw solid #70513499;
+}
+.treasure-value,
+.vp-value {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.5cqw;
+  font:
+    700 12cqw/1.3 Lora,
+    serif;
+  color: #285d40;
+}
+.treasure-value {
+  color: #7b460c;
+}
+.Curse .vp-value {
+  color: #5d326e;
+}
+.vp-value svg {
+  width: 1em;
+  height: 1em;
+  stroke-width: 2.3;
+}
+.Action .vp-value {
+  font-size: 7cqw;
+  margin-top: 1cqw;
+}
+.card-foot {
+  font-size: 6.5cqw;
+  letter-spacing: 0.015em;
+  border-radius: 0 0 2.4cqw 2.4cqw;
+  padding-left: 3cqw;
+  white-space: nowrap;
+}
+.face:is(.Reaction, .Attack, .Victory.Action, .Victory.Treasure) .card-foot {
+  font-size: 5.28cqw;
+  letter-spacing: -0.03em;
+}
+.price,
+.pile-count,
+.selected-card {
+  width: 14cqw;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  position: absolute;
+  border-radius: 50%;
+  font:
+    700 9.25cqw/1 Lora,
+    serif;
+  letter-spacing: 0;
+}
+.price {
+  left: 0.95cqw;
+  bottom: 1.1cqw;
+  background: radial-gradient(
+    ellipse at 42% 34%,
+    #fff4ad,
+    #f7c35b 62%,
+    #bc782c 84%
+  );
+  color: #35200d;
+  box-shadow:
+    inset 0 0 0 0.45cqw #633913,
+    inset 0 0 0 1.1cqw #f9d689,
+    inset 0 0 0 1.5cqw #b77929,
+    0 0.4cqw 0.6cqw #422614aa;
+  z-index: 2;
+}
+.set-icon {
+  position: absolute;
+  right: 3.4cqw;
+  width: 8cqw;
+  height: 8cqw;
+  opacity: 0.76;
+  stroke-width: 2.2;
+}
+.pile-count,
+.selected-card {
+  top: 2cqw;
+  right: 2cqw;
+  width: max(15cqw, 17px);
+  height: auto;
+  color: #fff4d8;
+  background: #091423ee;
+  font:
+    600 max(7.5cqw, 10px) Inter,
+    sans-serif;
+  box-shadow:
+    0 0 0 1px #eed595cc,
+    0 2px 6px #0009;
+  z-index: 2;
+}
+.selected-card {
+  background: #207357;
+  padding: 1.4cqw;
+}
+.inspection {
+  width: min(370px, 87vw, calc((96dvh - 106px) / 1.5));
+  min-width: min(280px, 86vw);
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  max-height: 97dvh;
+}
+.inspection .inside {
+  padding: 0 3px 4px;
+}
+.inspection .modal-title {
+  padding: 0;
+  margin: 0 0 7px;
+  border: none;
+}
+.inspection h2 {
+  color: var(--gold);
+  font-size: 16px;
+  letter-spacing: 0.12em;
+}
+.inspection .btn {
+  margin-top: 13px;
+  font-size: 16px;
+  padding: 14px;
+}
+.inspection::backdrop {
+  background: #030b18ca;
+}
+.catalog,
+.shelf {
+  gap: 12px;
+}
+.catalog {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.wide:has(.catalog) {
+  width: min(1040px, 96vw);
+}
+.wide:has(.shelf) .bottom {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 0;
+  background: #0b192c;
+  z-index: 3;
+}
+.supply {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 17%;
+  gap: 16px;
+}
+.bank,
+.kingdom {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+}
+.basics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(7, 1fr);
+  gap: 7px;
+}
+.basics .tile > .face {
+  height: 100%;
+}
+.basics .tile > .face .frame {
+  aspect-ratio: auto;
+  height: 100%;
+  padding: 1.6cqw;
+  border-radius: 3.5cqw;
+  grid-template-columns: 35% 65%;
+  grid-template-rows: 50% 50%;
+  box-shadow: inset 0 0 0 0.5cqw #b8955b;
+}
+.basics .tile > .face .frame:before,
+.basics .tile > .face .frame:after,
+.basics .tile > .face .card-foot > span:not(.price),
+.basics .tile > .face .card-name:before,
+.basics .tile > .face .card-name:after,
+.basics .tile > .face .set-icon,
+.basics .tile > .face .paper:before {
+  display: none;
+}
+.basics .tile > .face .illustration {
+  grid-row: 1/3;
+  grid-column: 1;
+  border: 0;
+  border-radius: 2cqw 0 0 2cqw;
+  overflow: hidden;
+}
+.basics .tile > .face .illustration img {
+  position: absolute;
+  inset: 0;
+}
+.basics .tile > .face .card-name {
+  border-radius: 0 2cqw 0 0;
+  font-size: 9.5cqw;
+}
+.basics .tile > .face .paper {
+  border: none;
+  border-radius: 0 0 2cqw 0;
+}
+.basics .tile > .face .vp-value,
+.basics .tile > .face .treasure-value {
+  font-size: 8.3cqw;
+  gap: 1cqw;
+}
+.basics .tile > .face .card-foot {
+  position: absolute;
+  bottom: 1cqw;
+  left: 1cqw;
+  box-shadow: none;
+  padding: 0;
+}
+.basics .tile > .face .price {
+  width: max(15cqw, 17px);
+  font-size: max(10cqw, 11px);
+  left: 0.5cqw;
+  bottom: 0.5cqw;
+}
+.basics .tile > .face .pile-count {
+  right: 1.5cqw;
+  top: 1.5cqw;
+}
+.bank .divider {
+  gap: 4px;
+  white-space: nowrap;
+  letter-spacing: 0.07em;
+}
+.bank .divider:before,
+.bank .divider:after {
+  min-width: 0;
+}
+.table .shelf {
+  gap: 10px;
+}
+.table {
+  max-width: min(1420px, 98vw, max(1020px, calc(136vh - 45px)));
+  grid-template-columns: minmax(0, 1fr) clamp(195px, 17vw, 235px);
+}
+.board {
+  padding: 12px 16px;
+}
+.hand .tile {
+  flex: none;
+  width: clamp(112px, 15vh, 165px);
+}
+.hand {
+  scroll-snap-type: x proximity;
+}
+.hand .tile,
+.shelf .tile {
+  scroll-snap-align: start;
+}
+@media (min-width: 1051px) {
+  .table .divider {
+    margin: 6px 0;
+  }
+  .table .hint {
+    padding: 5px;
+  }
+  .table .toolbar,
+  .table .hand-title {
+    margin: 8px 0;
+  }
+  .table .hand-title {
+    margin-bottom: 3px;
+  }
+  .table .played {
+    margin-top: 3px;
+  }
+}
+@media (max-width: 1050px) {
+  .catalog {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 860px) {
+  .catalog {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .board {
+    padding: 10px;
+  }
+  .supply {
+    gap: 8px;
+  }
+  .table .shelf {
+    gap: 7px;
+  }
+  .bank .divider {
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    font-size: 11px;
+    gap: 2px;
+  }
+  .shelf {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .kingdom .shelf {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .hand .tile {
+    width: clamp(110px, 18vw, 138px);
+  }
+}
+@media (max-width: 670px) {
+  .supply {
+    display: block;
+  }
+  .table .shelf {
+    overflow-x: auto;
+    grid-template-columns: repeat(10, clamp(135px, 39vw, 185px));
+    padding: 4px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+  }
+  .table .shelf,
+  .hand {
+    scroll-padding: 4px;
+  }
+  .basics {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 5px;
+  }
+  .basics .tile {
+    width: calc(25% - 4px);
+    height: 52px;
+  }
+  .basics .tile > .face .card-name {
+    font-size: 10cqw;
+  }
+  .basics .tile > .face .treasure-value,
+  .basics .tile > .face .vp-value {
+    font-size: 9.8cqw;
+  }
+  .bank .divider {
+    letter-spacing: 0.15em;
+    gap: 10px;
+  }
+  .board .divider {
+    margin: 8px 0 4px;
+  }
+  .board .hand-title,
+  .board .toolbar {
+    margin: 6px 0;
+  }
+  .hand .tile {
+    width: clamp(110px, 31vw, 150px);
+  }
+  .catalog,
+  .shelf {
+    gap: 9px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wide .btn {
+    font-size: 13px;
+  }
+}
+
+.scroll-cards {
+  display: none;
+}
+.table .toolbar {
+  min-height: 42px;
+}
+@media (min-width: 671px) and (max-height: 820px) {
+  body:has(.table) header {
+    height: 44px;
+  }
+  .board {
+    padding-block: 7px;
+  }
+  .table .toolbar,
+  .table .hand-title {
+    margin: 4px 0;
+  }
+  .table .hint {
+    padding: 3px;
+  }
+  .table .divider {
+    margin: 3px 0;
+  }
+  .hand {
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+  .table .played {
+    margin-top: 0;
+  }
+  .hand .tile {
+    width: clamp(98px, 14vh, 117px);
+  }
+  .table .shelf {
+    gap: 7px;
+  }
+  .table {
+    margin-bottom: 0;
+  }
+}
+@media (max-width: 1050px) and (min-width: 671px) {
+  .table {
+    max-width: min(98vw, max(720px, 99vh));
+  }
+}
+@media (max-width: 670px) {
+  .scroll-cards {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 29px;
+    color: var(--gold);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .table .kingdom .divider {
+    margin: 4px 0 2px;
+  }
+  .table .shelf,
+  .hand {
+    scrollbar-width: none;
+  }
+  .table .bank .divider {
+    margin: 4px 0 6px;
+  }
+  .hand .tile {
+    width: clamp(112px, 32vw, 150px);
+  }
+  .basics .tile > .face .card-name {
+    font-size: max(10cqw, 10px);
+  }
+  .basics .tile > .face .treasure-value,
+  .basics .tile > .face .vp-value {
+    font-size: max(10cqw, 10px);
+  }
+  .table .played {
+    margin: 3px 0;
+  }
+}
+.card-name.long-name {
+  font-size: 7.65cqw;
+}
+.rule-line strong {
+  white-space: nowrap;
+}
+.table {
+  margin-bottom: 0;
+}

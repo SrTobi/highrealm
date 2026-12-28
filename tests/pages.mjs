@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import express from "express";
+import { chromium } from "playwright-core";
+
+// Use a project subdirectory so a root-relative artwork or script URL fails.
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
+const site = express()
+  .use("/project", express.static("dist-pages"))
+  .listen(0, "127.0.0.1");
+try {
+  await once(site, "listening");
+  const url = "http://127.0.0.1:" + site.address().port + "/project/";
+  const errors = [];
+  for (const viewport of [
+    { width: 1280, height: 720 },
+    { width: 375, height: 812 },
+  ]) {
+    const p = await browser.newPage({ viewport });
+    p.setDefaultTimeout(7500);
+    p.on("pageerror", (error) => errors.push(String(error)));
+    p.on("request", (r) => {
+      if (!r.url().startsWith(url)) errors.push(r.url());
+    });
+    p.on("response", (r) => {
+      if (r.status() >= 400) errors.push(r.url());
+    });
+    await p.goto(url);
+    await p.locator(".home").waitFor();
+    assert.equal(await p.getByText("Join Room").count(), 0);
+    await p.getByText("Card Library", { exact: true }).click();
+    assert.equal(await p.locator("dialog .tile").count(), 59);
+    await p
+      .locator("dialog img")
+      .evaluateAll((images) => Promise.all(images.map((img) => img.decode())));
+    await p.keyboard.press("Escape");
+    await p.getByText("Play vs AI", { exact: true }).click();
+    await p.locator("dialog .primary").click();
+    await p.locator('[data-choice="buy"]').waitFor();
+    if (await p.locator(".recap-popup").count())
+      await p.getByLabel("Dismiss AI recap").click();
+    await p.locator(".basics [aria-label=Estate].active").click();
+    await p.locator(".recap-popup").waitFor();
+    await p.locator('[data-choice="buy"]').waitFor();
+    await p.getByLabel("Dismiss AI recap").click();
+    await p.locator(".leave").click();
+    await p.locator("dialog .btn.full").click();
+    await p.locator(".home").waitFor();
+    assert.equal(p.url(), url);
+    await p.close();
+  }
+  assert.deepEqual(errors, []);
+  console.log(
+    "Pages subdirectory, artwork and serverless solo play passed on desktop and phone.",
+  );
+} finally {
+  await browser.close();
+  site.close();
+}

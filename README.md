@@ -1,0 +1,81 @@
+# Highrealm
+
+Highrealm is a deck-building game for 2–4 players. Play with friends or take on up to three computer opponents. The Node 24 server runs the rules and sends a separate view to each browser over Socket.IO. The React client works on desktop and phone browsers.
+
+## Run locally
+
+```sh
+nix develop
+npm ci
+npm run dev
+```
+
+Open [the table](http://localhost:4317). With Node 24 and npm already installed, you can skip the Nix shell. The flake pins nixpkgs and provides Node on Linux and macOS.
+
+- Select your portrait to edit your name and avatar.
+- **Play vs AI** starts a match against one to three computer players. For a first game, choose the First Settlement kingdom.
+- **Create Room** opens a private lobby. Send the invite link or share the five-character code with friends on the same server. The host can add bots to empty seats, change the Kingdom, and start the game.
+- **Join Room** takes a code. Opening an invite fills it in for you.
+- **Card Library** lets you search the 59 cards by name or type. Choose **Customize** during setup to select exactly ten Kingdom piles. Randomize cards from Highrealm, Veiled Court or both sets.
+
+Tap a highlighted card in your hand to play it. Tap a highlighted supply pile to buy it immediately. Gold frames use coins already in play. Dashed blue frames use those coins plus just enough Treasures from your hand. The game prefers exact payment, then the fewest cards. Surplus coins and unspent Treasures can fund additional buys. You can also play individual Treasures before your first purchase. After the last buy, the next turn begins automatically. Purchased cards move to Discard. Played cards stay in play until cleanup. Select either pile to read its top card. Card animations follow your device’s reduced-motion preference. To read a card without using it, hover over it or select the magnifier and tap the card. Swipe across the Kingdom or your hand on a phone to see more cards.
+
+Card effects appear above your hand. Tap the highlighted cards one at a time to discard, trash, reveal, pass or gain them. Each tap takes effect immediately. **Done** ends an optional sequence early.
+
+After each AI turn, a nonblocking recap shows the cards played and bought. Use the arrows to review earlier AI turns. Close it with × or make your next move. **Log** keeps the last twelve AI turns for the current game.
+
+## Phones and hosting
+
+For a phone on the same Wi-Fi, open the host computer’s LAN address on port 4317. An invite copied from localhost uses a detected private address when available. Check the address if you use multiple network adapters. The host firewall must allow the connection.
+
+For friends outside your network, run the production server on a host they can reach. Use one running instance and route both the page and `/socket.io/` to it through an HTTPS proxy with WebSocket support.
+
+```sh
+npm ci
+npm run build
+npm start
+```
+
+The default bind address is `0.0.0.0`. Set `HOST` and `PORT` to override it. Use `HOST=127.0.0.1` for local-only play. Rooms are intended for small trusted groups. Anyone with the room code can join before play starts. There are no accounts.
+
+Games live in server memory. Restarting the process clears them. A reload or temporary network loss in the same tab can reclaim the seat using a session token. When everyone disconnects, play pauses and the room expires after two hours. Leaving a live game deliberately hands your seat to a bot. A host may also replace a disconnected player with a bot.
+
+## GitHub Pages
+
+The [Pages workflow](.github/workflows/pages.yml) runs manually. It installs the locked dependencies, runs the tests, builds the client and publishes only `dist-pages/`. The app uses relative URLs, so it can run at either the domain root or a project path such as `https://OWNER.github.io/REPO/`.
+
+**Before publishing**, check that you have permission to share the game and its name. [GitHub Pages sites can be publicly accessible even for private repositories](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
+
+1. Include the workflow on the repository’s default branch.
+2. In **Settings → Pages → Build and deployment**, set **Source** to **GitHub Actions**.
+3. Choose a hosting option below. The default needs no configuration.
+4. Open **Actions → Deploy to GitHub Pages → Run workflow** and select the branch to deploy. The completed deployment links to the site. Run it again to publish changes.
+
+### Solo play on Pages
+
+Leave `VITE_GAME_SERVER_URL` unset. The browser runs the game and bots locally. The card library and guide are available. Refreshing or closing the tab ends the game. For a local preview, run `npm run build:pages` then `npx vite preview --mode pages`. To test the static build under a project path, run `CHROMIUM=/path/to/chromium npm run test:pages`.
+
+### Multiplayer from Pages
+
+GitHub Pages serves static files. To enable rooms, host the Node server separately with the production commands above. Proxy `/socket.io/` over HTTPS with WebSocket support.
+
+- On the Node host, set `CLIENT_ORIGIN=https://OWNER.github.io` using the Pages origin without the repository path. For a custom domain, use its origin. Restart the server after changing the value.
+- In **Settings → Secrets and variables → Actions → Variables**, add the repository variable `VITE_GAME_SERVER_URL` with the server origin, e.g. `https://game.example.org`. This address is public in the bundle. Keep credentials out of it.
+- Run the workflow again. In this configuration all games, including AI matches, use the server. Keep server and client versions in sync.
+
+## Rules and assets
+
+The library includes seven basic cards, 26 Highrealm Kingdom cards and 26 Veiled Court Kingdom cards. Choose one of ten preset kingdoms or build your own from both sets.
+
+The card descriptions are written for this interface. The illustrations in `public/art` were generated for this project. The app bundles fonts via Fontsource and uses Lucide icons. The production build includes third-party notices in `THIRD-PARTY-NOTICES.md`.
+
+## Development
+
+- `src/cards.ts` defines cards, common bonuses and presets.
+- `src/game.ts` resolves turns using generators that pause on a player choice. Commands must match the current seat, revision and allowed options.
+- `src/bot.ts` ranks legal moves using deck composition, action availability, money, supply and game progress. Bots use heuristics and do not look at the order of the deck.
+- `server.ts` handles rooms, connections and bot scheduling.
+- `src/CardFace.tsx` and `src/cards.css` render the cards and their rules.
+- `src/main.tsx` and `src/style.css` implement the rest of the user interface.
+
+Run `npm test` for engine tests and simulated matches. Run `npm run build` for static type checking and the production client bundle. With the server running, use `CHROMIUM=/path/to/chromium npm run test:browser` to test two separate browser contexts. Set `TABLE_URL` to test another server.

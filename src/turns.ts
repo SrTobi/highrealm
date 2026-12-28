@@ -1,0 +1,64 @@
+import type { Prompt } from "./game.ts";
+
+export type Recap = {
+  id: number;
+  seat: number;
+  turn: number;
+  played: string[];
+  bought: string[];
+};
+
+// Card names can refer to distinct zones, e.g. Bandit targets revealed
+// Treasures, while Chapel targets the hand.
+export function boardChoices(
+  q: Prompt | null,
+  hand: string[],
+  piles: string[],
+) {
+  const inHand = new Map<string, string>();
+  const supply = new Map<string, string>();
+  const inline = new Set(q?.options);
+  if (q) {
+    const allowed = q.options;
+    function offer(map: Map<string, string>, card: string, command = card) {
+      if (allowed.includes(command)) {
+        map.set(card, command);
+        inline.delete(command);
+      }
+    }
+    for (const name of hand) {
+      switch (q.kind) {
+        case "buy":
+          offer(inHand, name, "Play " + name);
+          break;
+        case "reaction":
+          offer(inHand, name, "Reveal " + name);
+          break;
+        case "money":
+          offer(inHand, name, "Trash " + name);
+          break;
+        case "baron":
+          offer(inHand, name, "Discard " + name);
+          break;
+        case "trash":
+          if (q.source !== "Bandit") offer(inHand, name);
+          break;
+        case "action":
+        case "discard":
+        case "trade":
+        case "top":
+        case "show":
+        case "pass":
+        case "double":
+          offer(inHand, name);
+      }
+    }
+    if (
+      ["buy", "destroy", "swindle", "guess"].includes(q.kind) ||
+      (q.kind === "gain" && q.source !== "Lurker")
+    ) {
+      for (const name of piles) offer(supply, name);
+    }
+  }
+  return { inHand, supply, inline: [...inline] };
+}

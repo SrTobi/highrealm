@@ -1,0 +1,214 @@
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
+const url = process.env.TABLE_URL ?? "http://127.0.0.1:4317";
+const errors = [];
+async function page(width, height) {
+  const tab = await browser.newPage({ viewport: { width, height } });
+  tab.on("pageerror", (error) => errors.push(String(error)));
+  tab.setDefaultTimeout(5000);
+  await tab.goto(url);
+  return tab;
+}
+try {
+  const host = await page(1280, 720),
+    phone = await page(375, 812);
+  for (const p of [host, phone]) {
+    assert.equal(await p.title(), "Highrealm");
+    assert.equal(await p.locator("h1").textContent(), "Highrealm");
+    await p.getByText("Card Library", { exact: true }).click();
+    assert.equal(await p.locator("dialog .tile").count(), 59);
+    await p.evaluate(() => document.fonts.ready);
+    const overflow = await p.locator(".catalog .tile").evaluateAll((tiles) =>
+      tiles
+        .filter((tile) => {
+          const paper = tile.querySelector(".paper").getBoundingClientRect();
+          const rules = tile
+            .querySelector(".card-rules")
+            .getBoundingClientRect();
+          return (
+            rules.top < paper.top ||
+            rules.bottom > paper.bottom ||
+            rules.left < paper.left ||
+            rules.right > paper.right
+          );
+        })
+        .map((tile) => tile.getAttribute("aria-label")),
+    );
+    assert.deepEqual(overflow, []);
+    const set = p.getByLabel("Card set", { exact: true });
+    await set.selectOption("Veiled Court");
+    assert.equal(await p.locator(".catalog .tile").count(), 26);
+    await p.locator('.catalog [aria-label="Baron"]').click();
+    assert.equal(
+      await p.locator("dialog.inspection h2").textContent(),
+      "Veiled Court",
+    );
+    await p.keyboard.press("Escape");
+    await set.selectOption("Highrealm");
+    assert.equal(await p.locator(".catalog .tile").count(), 33);
+    await p.locator('.catalog [aria-label="Market"]').click();
+    assert.equal(
+      await p.locator("dialog.inspection h2").textContent(),
+      "Highrealm",
+    );
+    await p.locator("dialog .info").waitFor();
+    assert.deepEqual(await p.locator(".info .bonus").allTextContents(), [
+      "+1 Card",
+      "+1 Action",
+      "+1 Buy",
+      "+1 Coin",
+    ]);
+    const lines = await p
+      .locator(".info .bonus")
+      .evaluateAll((bonuses) =>
+        bonuses.map((b) => b.getBoundingClientRect().top),
+      );
+    assert.equal(new Set(lines).size, 4);
+    await p.keyboard.press("Escape");
+    await p.keyboard.press("Escape");
+    await p.locator(".profile").click();
+    await p.locator("[name=player]").fill(p === host ? "Ada" : "Ben");
+    await p.getByText("Save profile").click();
+  }
+  await host.getByText("Create Room", { exact: true }).click();
+  await host
+    .getByLabel("Kingdom", { exact: true })
+    .selectOption("Guild Quarter");
+  await host.locator("dialog .primary").click();
+  const code = await host.locator(".invite strong").textContent();
+  await phone.goto(url + "/?room=" + code);
+  await phone.locator("dialog .primary").click();
+  await host.locator(".seat").nth(1).waitFor();
+  await host.getByText("Start Game").click();
+  for (const p of [host, phone]) {
+    await p.locator(".board").waitFor();
+    assert.equal(await p.locator(".hand .tile").count(), 5);
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+  }
+  // Fill the sidebar without waiting for a long match. Its grid row must
+  // remain the same size and the old entries must be reachable by scrolling.
+  const logSize = await host.locator("aside .log").evaluate((log) => {
+    const table = log.closest(".table");
+    const before = table.offsetHeight;
+    const entries = Array.from({ length: 120 }, () =>
+      log.firstElementChild.cloneNode(true),
+    );
+    log.append(...entries);
+    const after = table.offsetHeight;
+    log.scrollTop = log.scrollHeight;
+    const scrolled = log.scrollTop;
+    entries.forEach((entry) => entry.remove());
+    log.scrollTop = 0;
+    return { before, after, scrolled };
+  });
+  assert.equal(logSize.before, logSize.after);
+  assert.ok(logSize.scrolled > 0);
+  await phone.getByLabel("Next Kingdom cards").click();
+  await phone.waitForFunction(
+    () => document.querySelector(".kingdom .shelf").scrollLeft > 0,
+  );
+  await host.locator('.kingdom [aria-label="Merchant"]').hover();
+  await host.locator(".hover-card").waitFor();
+  await host.mouse.move(0, 0);
+  await phone.reload();
+  await phone.locator(".board").waitFor();
+  const active = (await host.locator('[data-choice="buy"]').count())
+    ? host
+    : phone;
+  const other = active === host ? phone : host;
+  assert.equal(
+    await active.getByText("Play treasures", { exact: true }).count(),
+    0,
+  );
+  assert.equal(
+    await active.locator(".basics [aria-label=Province].active").count(),
+    0,
+  );
+  assert.equal(
+    await active
+      .locator(".basics [aria-label=Copper].active:not(.from-hand)")
+      .count(),
+    1,
+  );
+  assert.equal(
+    await active.locator(".kingdom [aria-label=Cellar].from-hand").count(),
+    1,
+  );
+  await active.getByLabel("Inspect cards").click();
+  await active.locator('.hand [aria-label="Copper"]').first().click();
+  await active.locator("dialog.inspection").waitFor();
+  await active.keyboard.press("Escape");
+  await active.emulateMedia({ reducedMotion: "no-preference" });
+  await active.evaluate(() => {
+    window.flights = [];
+    new MutationObserver((list) => {
+      for (const row of list)
+        for (const card of row.addedNodes)
+          window.flights.push(card.querySelector(".card-name").textContent);
+    }).observe(document.querySelector(".flight-layer"), { childList: true });
+  });
+  await active.locator('.hand [aria-label="Copper"]').first().click();
+  await active.locator(".played").filter({ hasText: "Copper" }).waitFor();
+  assert.equal(await active.locator(".hand .tile").count(), 4);
+  await active.locator(".kingdom [aria-label=Cellar].active").click();
+  assert.equal(await active.locator("dialog[open]").count(), 0);
+  await other.locator('[data-choice="buy"]').waitFor();
+  await active.waitForFunction(
+    () =>
+      window.flights.includes("Copper") && window.flights.includes("Cellar"),
+  );
+  await active.locator(".flying-card").first().waitFor({ state: "detached" });
+  await active.emulateMedia({ reducedMotion: "reduce" });
+  await active.evaluate(() => (window.flights = []));
+  await other.locator(".leave").click();
+  await other.getByRole("button", { name: "Leave room", exact: true }).click();
+  await active.locator(".recap-popup").waitFor();
+  assert.match(await active.locator(".recap-popup").innerText(), /Copper/);
+  assert.match(await active.locator(".recap-popup").textContent(), /Bought/);
+  await active.getByLabel("Dismiss AI recap").click();
+  // Buy another Cellar. Both must appear within the next three draws.
+  await active.locator(".kingdom [aria-label=Cellar].active").click();
+  for (let turn = 0; turn < 3; turn++) {
+    await active.locator(".recap-popup").waitFor();
+    await active.getByLabel("Dismiss AI recap").click();
+    if (await active.locator(".hand [aria-label=Cellar].active").count()) break;
+    await active.locator(".basics [aria-label=Copper].active").click();
+  }
+  await active.locator(".hand [aria-label=Cellar].active").first().click();
+  await active.locator('[data-choice="discard"] .decision').waitFor();
+  assert.equal(await active.locator("dialog[open]").count(), 0);
+  await active.locator(".hand .tile.active").first().click();
+  await active.locator(".hand-title").getByText("Your hand · 3").waitFor();
+  await active.getByRole("button", { name: "Done", exact: true }).click();
+  await active.locator(".hand-title").getByText("Your hand · 4").waitFor();
+  assert.deepEqual(await active.evaluate(() => window.flights), []);
+  await active.locator(".leave").click();
+  await active.getByRole("button", { name: "Leave room", exact: true }).click();
+  await active.locator(".home").waitFor();
+
+  await host.getByText("Create Room", { exact: true }).click();
+  await host.locator("dialog .primary").click();
+  const second = await host.locator(".invite strong").textContent();
+  await phone.getByText("Join Room", { exact: true }).click();
+  await phone.locator("input.code").fill(second);
+  await phone.locator("dialog .primary").click();
+  await phone.locator(".seat").nth(1).waitFor();
+  await host.locator(".leave").click();
+  await host.getByRole("button", { name: "Leave room", exact: true }).click();
+  await phone.getByText("Add AI", { exact: true }).click();
+  await phone.getByText("Start Game").click();
+  await phone.locator(".board").waitFor();
+  await phone.locator(".leave").click();
+  await phone.getByRole("button", { name: "Leave room", exact: true }).click();
+  await phone.locator(".home").waitFor();
+  assert.deepEqual(errors, []);
+  console.log("Desktop and phone multiplayer flow passed.");
+} finally {
+  await browser.close();
+}

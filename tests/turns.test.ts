@@ -1,0 +1,230 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Game, type Prompt } from "../src/game.ts";
+import { presets } from "../src/cards.ts";
+import { boardChoices } from "../src/turns.ts";
+
+function prompt(kind: string, source: string, options: string[]): Prompt {
+  return { kind, source, options, seat: 0, context: "", title: "" };
+}
+
+test("on-board decisions only offer commands valid in that zone", () => {
+  const hand = ["Copper", "Estate", "Copper", "Moat", "Silver"];
+  const supply = ["Copper", "Estate", "Silver", "Moat", "Village"];
+  const actions = boardChoices(
+    prompt("buy", "", [
+      "Play Copper",
+      "Play Silver",
+      "Play treasures",
+      "Copper",
+      "Estate",
+      "End turn",
+    ]),
+    hand,
+    supply,
+  );
+  assert.equal(actions.inHand.get("Copper"), "Play Copper");
+  assert.equal(actions.supply.get("Copper"), "Copper");
+  assert.equal(actions.inHand.has("Estate"), false);
+  assert.deepEqual(actions.inline, ["Play treasures", "End turn"]);
+  const cellar = boardChoices(
+    prompt("discard", "Cellar", [...hand, "Done"]),
+    hand,
+    supply,
+  );
+  assert.equal(cellar.inHand.get("Estate"), "Estate");
+  assert.equal(cellar.supply.size, 0);
+  assert.deepEqual(cellar.inline, ["Done"]);
+  const militia = boardChoices(
+    prompt("reaction", "Militia", ["Reveal Moat", "Pass"]),
+    hand,
+    supply,
+  );
+  assert.equal(militia.inHand.get("Moat"), "Reveal Moat");
+  assert.deepEqual(militia.inline, ["Pass"]);
+  const bandit = boardChoices(
+    prompt("trash", "Bandit", ["Silver", "Gold"]),
+    hand,
+    supply,
+  );
+  assert.equal(bandit.inHand.size, 0);
+  assert.deepEqual(bandit.inline, ["Silver", "Gold"]);
+  const lurker = boardChoices(
+    prompt("gain", "Lurker", ["Village"]),
+    hand,
+    supply,
+  );
+  assert.equal(lurker.supply.size, 0);
+  assert.deepEqual(lurker.inline, ["Village"]);
+  const workshop = boardChoices(
+    prompt("gain", "Workshop", ["Moat", "Village"]),
+    hand,
+    supply,
+  );
+  assert.equal(workshop.supply.get("Village"), "Village");
+  assert.equal(workshop.inHand.size, 0);
+});
+
+// Start a known second hand without bypassing the server's move validation.
+function match(hand: string[]) {
+  const game = new Game(["Human", "Bot"], presets["First Settlement"], 0);
+  const play = (choice: string) => {
+    assert.ok(
+      game.move(
+        game.prompt!.seat,
+        game.revision,
+        choice,
+        game.prompt!.seat === 1,
+      ),
+      choice,
+    );
+  };
+  game.players[1].hand = hand;
+
+  play("End turn");
+  assert.equal(game.view(0).recaps.length, 0);
+  return { game, play };
+}
+test("a recap keeps both buys separate from a free gain and groups only the AI's own plays", () => {
+  const { game, play } = match([
+    "Market",
+    "Workshop",
+    "Silver",
+    "Copper",
+    "Estate",
+  ]);
+  game.current.deck = ["Copper"];
+  play("Market");
+  play("Workshop");
+  play("Village");
+  play("Play treasures");
+  play("Silver");
+  assert.equal(game.view(0).recaps.length, 0);
+  play("Estate");
+  const [turn] = game.view(0).recaps;
+  assert.deepEqual(turn.played, [
+    "Market",
+    "Workshop",
+    "Silver",
+    "Copper",
+    "Copper",
+  ]);
+  assert.deepEqual(turn.bought, ["Silver", "Estate"]);
+  assert.equal(turn.turn, 1);
+  assert.equal(turn.seat, 1);
+  assert.equal(game.view(1).recaps.length, 1);
+});
+test("opponent reactions and discards do not appear in the bot's recap", () => {
+  const { game, play } = match(["Militia", "Copper"]);
+  game.players[0].hand = ["Moat", "Estate", "Copper", "Copper", "Estate"];
+  play("Militia");
+  play("Pass");
+  play("Estate");
+  play("Estate");
+  play("Play treasures");
+  play("Silver");
+  assert.deepEqual(game.view(0).recaps[0].played, ["Militia", "Copper"]);
+  assert.deepEqual(game.view(0).recaps[0].bought, ["Silver"]);
+});
+test("a final AI turn includes cards removed from play and the final purchase", () => {
+  const { game, play } = match(["Mining Village", "Gold", "Gold"]);
+  game.supply.Province = 1;
+  game.current.deck = ["Estate"];
+  play("Mining Village");
+  play("Trash");
+  play("Play treasures");
+  play("Province");
+  assert.ok(game.winners.length);
+  assert.deepEqual(game.view(0).recaps[0].played, [
+    "Mining Village",
+    "Gold",
+    "Gold",
+  ]);
+  assert.deepEqual(game.view(0).recaps[0].bought, ["Province"]);
+});
+
+test("buy directly with exact change, retaining unneeded Treasures for a second buy", () => {
+  const { game, play } = match([
+    "Market",
+    "Gold",
+    "Silver",
+    "Copper",
+    "Estate",
+  ]);
+  game.current.deck = ["Copper"];
+  play("Market");
+  assert.equal(game.view(1).handCoins, 7);
+  assert.equal(game.view(0).handCoins, 0);
+  assert.equal(game.coins, 1);
+  assert.equal(game.move(1, game.revision, "Not a card"), false);
+  play("Silver"); // 1 in play and one Silver instead of two Coppers
+  assert.deepEqual(game.current.hand, ["Gold", "Copper", "Estate", "Copper"]);
+  assert.deepEqual(game.current.played, ["Market", "Silver"]);
+  assert.equal(game.coins, 0);
+  assert.equal(game.view(1).handCoins, 5);
+  assert.ok(!game.prompt?.options.includes("Gold"));
+  play("Duchy");
+  assert.deepEqual(game.recaps[0].bought, ["Silver", "Duchy"]);
+  assert.deepEqual(game.recaps[0].played, [
+    "Market",
+    "Silver",
+    "Gold",
+    "Copper",
+    "Copper",
+  ]);
+});
+test("Treasure payment avoids overpaying even if it takes more cards", () => {
+  const { game, play } = match(["Gold", "Copper", "Copper"]);
+  play("Estate");
+  assert.deepEqual(game.recaps[0].played, ["Copper", "Copper"]);
+});
+test("automatic payments respect discounts, free piles and existing coins", () => {
+  const { game, play } = match(["Bridge", "Gold", "Silver"]);
+  play("Bridge");
+  assert.equal(game.discount, 1);
+  play("Estate");
+  assert.equal(game.coins, 0);
+  assert.deepEqual(game.current.hand, ["Gold", "Silver"]);
+  play("Copper");
+  assert.deepEqual(game.recaps[0].played, ["Bridge"]);
+});
+test("surplus coins from an indivisible Treasure carry across buys", () => {
+  const { game, play } = match(["Market", "Gold"]);
+  game.current.deck = ["Estate"];
+  play("Market");
+  play("Estate");
+  assert.equal(game.coins, 2);
+  assert.equal(game.view(1).handCoins, 0);
+  play("Estate");
+  assert.deepEqual(game.recaps[0].played, ["Market", "Gold"]);
+});
+test("first Silver always gets the Merchant bonus, even when paying automatically", () => {
+  const { game, play } = match(["Merchant", "Market", "Silver", "Silver"]);
+  game.current.deck = ["Estate", "Estate"];
+  play("Merchant");
+  play("Market");
+  assert.equal(game.view(1).handCoins, 5);
+  play("Silver");
+  assert.equal(game.coins, 1);
+  assert.equal(game.view(1).handCoins, 2);
+  assert.equal(game.move(1, game.revision, "Smithy"), false);
+  assert.deepEqual(game.current.hand, ["Silver", "Estate", "Estate"]);
+  play("Silver");
+  assert.deepEqual(game.recaps[0].played, [
+    "Merchant",
+    "Market",
+    "Silver",
+    "Silver",
+  ]);
+});
+test("manual play and auto-pay share a single Merchant bonus", () => {
+  const { game, play } = match(["Merchant", "Silver", "Silver", "Harem"]);
+  game.current.deck = ["Estate"];
+  play("Merchant");
+  play("Play Silver");
+  assert.equal(game.coins, 3);
+  assert.equal(game.view(1).handCoins, 4);
+  assert.equal(game.move(1, game.revision, "Province"), false);
+  play("Duchy");
+  assert.deepEqual(game.recaps[0].played, ["Merchant", "Silver", "Silver"]);
+});

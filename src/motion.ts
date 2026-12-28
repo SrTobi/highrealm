@@ -1,0 +1,187 @@
+import { useLayoutEffect, useRef } from "react";
+import type { GameView } from "./game.ts";
+
+type Target = "play" | "discard";
+type Shot = { face: HTMLElement; rect: DOMRect };
+type Pending = {
+  revision: number;
+  turns: number;
+  played: number;
+  source?: Shot;
+  target?: Target;
+  hand: Shot[];
+  stack?: Shot;
+};
+
+function capture(element: Element | null): Shot | undefined {
+  const face = element?.querySelector<HTMLElement>(":scope > .face");
+  if (!face) return;
+  const copy = face.cloneNode(true) as HTMLElement;
+  copy.querySelector(".pile-count")?.remove();
+  return { face: copy, rect: face.getBoundingClientRect() };
+}
+
+function fly(
+  shot: Shot,
+  to: HTMLElement,
+  layer: HTMLElement,
+  delay: number,
+  cleanup = false,
+) {
+  const { face, rect } = shot;
+  const end = to.getBoundingClientRect();
+  const x = rect.x + rect.width / 2;
+  const y = rect.y + rect.height / 2;
+  const dx = end.x + end.width / 2 - x;
+  const dy = end.y + end.height / 2 - y;
+  const width = Math.min(rect.width, rect.height * 0.8);
+  const duration = cleanup ? 360 : 530;
+  const size = 150;
+  const motion = (
+    px: number,
+    py: number,
+    scale: number,
+    rotation: number,
+    tilt: number,
+  ) =>
+    `translate3d(${px}px,${py}px,0) perspective(760px) rotateZ(${rotation}deg) rotateY(${tilt}deg) scale(${scale})`;
+  face.classList.add("flying-card");
+  face.style.left = x - size / 2 + "px";
+  face.style.top = y - size * 0.75 + "px";
+  face.style.width = size + "px";
+  layer.append(face);
+  const lift = Math.min(75, Math.max(28, Math.hypot(dx, dy) * 0.19));
+  const animation = face.animate(
+    [
+      {
+        transform: motion(0, 0, width / size, 0, 0),
+        opacity: cleanup ? 0.85 : 1,
+        easing: "ease-out",
+      },
+      {
+        transform: motion(
+          dx * 0.34,
+          dy * 0.34 - lift,
+          cleanup ? (width / size) * 0.8 : Math.max(0.7, width / size) * 1.06,
+          dx < 0 ? -8 : 8,
+          -13,
+        ),
+        offset: 0.36,
+        opacity: 1,
+        easing: "cubic-bezier(.42,0,.4,1)",
+      },
+      { transform: motion(dx, dy, end.width / size, 0, 0), opacity: 1 },
+    ],
+    { duration, delay, fill: "backwards" },
+  );
+  face.style.opacity = "0";
+  animation.finished.then(
+    () => face.remove(),
+    () => face.remove(),
+  );
+  to.animate(
+    [
+      { transform: "scale(1)" },
+      { transform: "scale(1.09)", filter: "brightness(1.5)" },
+      { transform: "scale(1)" },
+    ],
+    { duration: 270, delay: delay + duration - 60, easing: "ease-out" },
+  );
+}
+
+// Record coordinates before React reflows the hand. Start the effect only
+// once the server has advanced the move, using the updated pile positions.
+export function useCardMotion(g: GameView, seat: number) {
+  const board = useRef<HTMLElement>(null);
+  const layer = useRef<HTMLDivElement>(null);
+  const pending = useRef<Pending | null>(null);
+  function prepare(command: string, button?: HTMLButtonElement) {
+    const el = board.current;
+    const q = g.prompt;
+    if (!el || !q || matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return;
+    const fromHand = button?.closest(".hand");
+    let target: Target | undefined;
+    if (q.kind === "buy")
+      target =
+        command === "End turn" ? undefined : fromHand ? "play" : "discard";
+    else if (q.kind === "action" || q.kind === "double") target = "play";
+    else if (
+      q.kind === "discard" ||
+      q.kind === "baron" ||
+      (q.kind === "gain" && !["Artisan", "Mine", "Replace"].includes(q.source))
+    )
+      target = "discard";
+    const hand =
+      q.kind === "buy"
+        ? Array.from(el.querySelectorAll(".hand .tile"), capture).filter(
+            (s) => !!s,
+          )
+        : [];
+    pending.current = {
+      revision: g.revision,
+      turns: g.players[seat].turns,
+      played: g.players[seat].played.length,
+      hand,
+      stack: capture(el.querySelector('[data-pile="play"]')),
+      source: button && capture(button),
+      target,
+    };
+  }
+  useLayoutEffect(() => {
+    const el = board.current,
+      flights = layer.current,
+      s = pending.current;
+    if (!s || !el || !flights) return;
+    pending.current = null;
+    if (
+      g.revision !== s.revision + 1 ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    const play = el.querySelector<HTMLElement>('[data-pile="play"]')!;
+    const discard = el.querySelector<HTMLElement>('[data-pile="discard"]')!;
+    if (s.source && s.target)
+      fly(s.source, s.target === "play" ? play : discard, flights, 0);
+    if (g.players[seat].turns > s.turns) {
+      const delay = s.source ? 330 : 0;
+      const bounds = el.querySelector(".hand")!.getBoundingClientRect();
+      const visible = s.hand.filter(
+        ({ rect }) =>
+          rect.left + rect.width / 2 > bounds.left &&
+          rect.right - rect.width / 2 < bounds.right,
+      );
+      if (s.stack) fly(s.stack, discard, flights, delay, true);
+      visible.forEach((card, i) =>
+        fly(card, discard, flights, delay + 45 * (i + 1), true),
+      );
+      const hand = el.querySelector(".hand")!;
+      hand.scrollLeft = 0;
+      hand.querySelectorAll(".tile > .face").forEach((face, i) => {
+        face.animate(
+          [
+            { opacity: 0, transform: "translateY(25px) rotate(-5deg)" },
+            { opacity: 1, transform: "none" },
+          ],
+          {
+            duration: 275,
+            delay: delay + 100 + i * 36,
+            fill: "backwards",
+            easing: "ease-out",
+          },
+        );
+      });
+    } else if (s.target === "discard" && s.hand.length) {
+      // An additional buy can automatically put some Treasures into play.
+      const names = g.players[seat].played.slice(s.played);
+      for (const [index, name] of names.entries()) {
+        const i = s.hand.findIndex(
+          (item) => item.face.querySelector(".card-name")?.textContent === name,
+        );
+        if (i !== -1)
+          fly(s.hand.splice(i, 1)[0], play, flights, index * 45, true);
+      }
+    }
+  }, [g.revision, seat]);
+  return { board, layer, prepare };
+}
