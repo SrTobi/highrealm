@@ -91,7 +91,22 @@ export function payment(
 }
 
 function emptyActivity(): TurnActivity {
-  return { played: [], bought: [], income: {}, paid: [] };
+  return {
+    played: [],
+    bought: [],
+    discarded: [],
+    cleanup: [],
+    income: {},
+    paid: [],
+  };
+}
+
+type LogEntry = { message: string; cards: string[]; discardedBy?: number };
+
+function cardList(names: string[]) {
+  return groupCards(names)
+    .map(([name, n]) => (n === 1 ? name : name + " ×" + n))
+    .join(", ");
 }
 
 // All choices, including mid-attack reactions, suspend the same server-side turn.
@@ -99,7 +114,7 @@ export class Game {
   players: Player[];
   supply: Record<string, number> = {};
   trash: string[] = [];
-  log: { message: string; cards: string[] }[] = [];
+  log: LogEntry[] = [];
   turn = 0;
   actions = 1;
   coins = 0;
@@ -202,10 +217,7 @@ export class Game {
       this.activity.played.push(name);
       p.played.push(name);
     }
-    const played = groupCards(names)
-      .map(([name, n]) => (n === 1 ? name : name + " ×" + n))
-      .join(", ");
-    this.note(p.name + " played " + played + ".", ...names);
+    this.note(p.name + " played " + cardList(names) + ".", ...names);
   }
   get empty() {
     return Object.values(this.supply).filter((n) => !n).length;
@@ -216,11 +228,26 @@ export class Game {
   cost(c: string) {
     return Math.max(0, cards[c].cost - this.discount);
   }
+  private record(entry: LogEntry) {
+    this.log = [entry, ...this.log.slice(0, 119)];
+  }
   private note(message: string, ...visible: string[]) {
-    this.log = [
-      { message, cards: [...new Set(visible)] },
-      ...this.log.slice(0, 119),
-    ];
+    this.record({ message, cards: [...new Set(visible)] });
+  }
+  // Gains and cards leaving play also go to this pile, but are already logged separately.
+  private discard(p: Player, source: string, ...names: string[]) {
+    if (!names.length) return;
+    p.discard.push(...names);
+    this.record({
+      message: p.name + " discarded " + cardList(names) + " (" + source + ").",
+      cards: [...new Set(names)],
+      discardedBy: this.players.indexOf(p),
+    });
+    if (p === this.current) {
+      const list =
+        source === "Cleanup" ? this.activity.cleanup : this.activity.discarded;
+      list.push(...names);
+    }
   }
   private advance(value: string) {
     const next = this.flow.next(value);
@@ -370,7 +397,7 @@ export class Game {
       if (kind === "trash") {
         this.trash.push(c);
         this.note(p.name + " trashed " + c + ".", c);
-      } else p.discard.push(c);
+      } else this.discard(p, source, c);
       n++;
     }
     return n;
@@ -443,7 +470,8 @@ export class Game {
         }
       }
       this.history.length = 0;
-      p.discard.push(...p.played.splice(0), ...p.hand.splice(0));
+      p.discard.push(...p.played.splice(0));
+      this.discard(p, "Cleanup", ...p.hand.splice(0));
       this.draw(p, 5);
       p.turns++;
       if (!this.supply.Province || this.empty >= 3) {
@@ -616,7 +644,7 @@ export class Game {
             this.trash.push(t);
             this.note(q.name + " trashed " + t + ".", t);
           }
-          q.discard.push(...list);
+          this.discard(q, c, ...list);
         }
         break;
       case "Workshop":
@@ -735,7 +763,7 @@ export class Game {
           if (v === "Trash") {
             this.trash.push(t);
             this.note(p.name + " trashed " + t + ".", t);
-          } else if (v === "Discard") p.discard.push(t);
+          } else if (v === "Discard") this.discard(p, c, t);
           else keep.push(t);
         }
         yield* this.reorder(p, c, keep);
@@ -758,7 +786,7 @@ export class Game {
             aside.push(t);
           else h.push(t);
         }
-        p.discard.push(...aside);
+        this.discard(p, c, ...aside);
         break;
       }
       case "Throne Room": {
@@ -778,8 +806,7 @@ export class Game {
       case "Vassal": {
         const t = this.take(p, 1)[0];
         if (!t) break;
-        p.discard.push(t);
-        this.note(p.name + " discarded " + t + ".", t);
+        this.discard(p, c, t);
         if (
           action(t) &&
           (yield* choose(
@@ -824,7 +851,7 @@ export class Game {
           ])) === "Discard Estate"
         ) {
           remove(h, "Estate");
-          p.discard.push("Estate");
+          this.discard(p, c, "Estate");
           this.earn(c, 4);
         } else this.gain(p, "Estate");
         break;
@@ -963,7 +990,7 @@ export class Game {
         else
           for (const q of [p, ...targets])
             if (q === p || q.hand.length >= 5) {
-              q.discard.push(...q.hand.splice(0));
+              this.discard(q, c, ...q.hand.splice(0));
               this.draw(q, 4);
             }
         break;

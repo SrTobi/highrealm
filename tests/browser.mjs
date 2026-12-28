@@ -239,6 +239,12 @@ try {
     await other.locator(".card-piles .pile b").last().innerText(),
     "0",
   );
+  // The other player can review cleanup without seeing the newly drawn hand.
+  await other.locator(".turnline").getByText("2 players").click();
+  const recent = other.locator("dialog .recent-discards");
+  await recent.locator("img").first().waitFor();
+  assert.match(await recent.innerText(), /discarded .*\(Cleanup\)/);
+  await other.keyboard.press("Escape");
   // The purchased pile may still be under the pointer while the opponent plays.
   assert.deepEqual(
     await border(active.locator(".kingdom [aria-label=Cellar]")),

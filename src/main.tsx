@@ -478,24 +478,37 @@ function Setup({
 function Players({ room: r }: { room: Room }) {
   return (
     <div className="players">
-      {r.players.map((s, i) => (
-        <div className="row seat" key={i}>
-          <Avatar id={s.avatar} />
-          <strong>
-            {s.name}
-            {r.me === i ? " (you)" : ""}
-          </strong>
-          {s.host && <Crown size={16} />}
-          <small>{s.bot ? "AI" : s.online ? "Online" : "Offline"}</small>
-          {r.players[r.me].host &&
-            r.me !== i &&
-            (!r.game || (!s.bot && !s.online)) && (
-              <button className="btn" onClick={() => send("remove", i)}>
-                {r.game ? "Replace with AI" : "Remove"}
-              </button>
+      {r.players.map((s, i) => {
+        const discards = r.game?.log
+          .filter((entry) => entry.discardedBy === i)
+          .slice(0, 4);
+        return (
+          <div key={i}>
+            <div className="row seat">
+              <Avatar id={s.avatar} />
+              <strong>
+                {s.name}
+                {r.me === i ? " (you)" : ""}
+              </strong>
+              {s.host && <Crown size={16} />}
+              <small>{s.bot ? "AI" : s.online ? "Online" : "Offline"}</small>
+              {r.players[r.me].host &&
+                r.me !== i &&
+                (!r.game || (!s.bot && !s.online)) && (
+                  <button className="btn" onClick={() => send("remove", i)}>
+                    {r.game ? "Replace with AI" : "Remove"}
+                  </button>
+                )}
+            </div>
+            {discards && discards.length > 0 && (
+              <section className="recent-discards">
+                <strong>Recent discards</strong>
+                <Log entries={discards} label={s.name + "’s recent discards"} />
+              </section>
             )}
-        </div>
-      ))}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -581,15 +594,16 @@ function logEntry(entry: GameView["log"][number] | string) {
   // Older multiplayer servers send plain text.
   return typeof entry === "string" ? { message: entry, cards: [] } : entry;
 }
-function Log({ g }: { g: GameView }) {
+function Log({
+  entries,
+  label = "Game log entries",
+}: {
+  entries: GameView["log"];
+  label?: string;
+}) {
   return (
-    <div
-      className="log"
-      tabIndex={0}
-      role="region"
-      aria-label="Game log entries"
-    >
-      {g.log.map((entry, i) => {
+    <div className="log" tabIndex={0} role="region" aria-label={label}>
+      {entries.map((entry, i) => {
         const { message, cards } = logEntry(entry);
         return (
           <div key={i} className={message.includes(" · Turn ") ? "gold" : ""}>
@@ -1032,7 +1046,7 @@ function Board({
           </button>
         ))}
         <h3>Game Log</h3>
-        <Log g={g} />
+        <Log entries={g.log} />
       </aside>
       {popup && !results && (
         <TurnPopup
@@ -1425,7 +1439,7 @@ function App() {
               ))}
             </section>
           )}
-          <Log g={room.game} />
+          <Log entries={room.game.log} />
         </Modal>
       )}
       {page === "trash" && room?.game && (

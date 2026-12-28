@@ -58,6 +58,16 @@ test("undo restores the payment, supply, prompt and log across multiple buys", (
   locked();
 });
 
+test("undo clears the discard entry from both player views", () => {
+  const { g, move, state } = turn(["Baron", "Estate", "Copper"]);
+  const start = state();
+  move("Baron");
+  move("Discard Estate");
+  assert.equal(g.view(1).log[0].message, "Ada discarded Estate (Baron).");
+  move("Undo");
+  assert.deepEqual(state(), start);
+  assert.ok(!g.view(1).log.some((entry) => entry.discardedBy === 0));
+});
 test("skipping actions and playing Treasures can be stepped back before cleanup", () => {
   const { g, move, state } = turn(["Workshop", "Gold", "Copper"]);
   const initial = state();

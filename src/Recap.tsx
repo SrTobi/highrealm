@@ -38,6 +38,24 @@ const reasons: Record<string, string> = {
   Ironworks: "Gained a Treasure",
 };
 
+function DiscardRow({ label, names }: { label: string; names: string[] }) {
+  if (!names?.length) return null;
+  return (
+    <div className="recap-row">
+      <strong>{label}</strong>
+      {groupCards(names).map(([name, count]) => (
+        <div className="recap-item" key={name}>
+          <CardThumb name={name} />
+          <span>
+            {name}
+            {count > 1 && <b> ×{count}</b>}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function RecapContent({ recap }: { recap: Recap }) {
   const totals = recap.income && coinTotals(recap);
   return (
@@ -100,6 +118,8 @@ export function RecapContent({ recap }: { recap: Recap }) {
         })}
         {!recap.bought.length && <small>None</small>}
       </div>
+      <DiscardRow label="Discarded" names={recap.discarded} />
+      <DiscardRow label="Discarded at cleanup" names={recap.cleanup} />
     </div>
   );
 }

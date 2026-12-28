@@ -4,6 +4,8 @@ import type { Prompt } from "./game.ts";
 export type TurnActivity = {
   played: string[];
   bought: string[];
+  discarded: string[];
+  cleanup: string[];
   // Actual income by card and prices in purchase order, including free buys.
   income: Record<string, number>;
   paid: number[];

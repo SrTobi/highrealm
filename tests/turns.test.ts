@@ -140,20 +140,63 @@ test("log illustrations follow public plays, gains and purchases without exposin
     "Gold",
     "Estate",
   ]);
+  const initial = game.log.length;
   play("Workshop");
   play("Village");
   play("Play treasures");
+  const before = game.view(0).log;
+  assert.ok(
+    !before
+      .slice(0, before.length - initial)
+      .some((e) => e.cards.includes("Estate")),
+  );
   play("Silver");
-  const log = game.view(0).log;
+  const log = game.view(0).log.slice(0, game.log.length - initial);
   assert.deepEqual(
     log.filter((e) => e.cards.length),
     [
+      {
+        message: "Bot discarded Estate (Cleanup).",
+        cards: ["Estate"],
+        discardedBy: 1,
+      },
       { message: "Bot bought Silver for 3 coins.", cards: ["Silver"] },
       { message: "Bot played Copper ×2, Gold.", cards: ["Copper", "Gold"] },
       { message: "Bot gained Village.", cards: ["Village"] },
       { message: "Bot played Workshop.", cards: ["Workshop"] },
     ],
   );
+});
+test("recaps distinguish effect discards, unused cards and auto-played Treasures", () => {
+  const { game, play } = match([
+    "Cellar",
+    "Curse",
+    "Copper",
+    "Copper",
+    "Estate",
+  ]);
+  game.current.deck = [
+    "Estate",
+    "Province",
+    "Duchy",
+    "Silver",
+    "Gold",
+    "Copper",
+  ];
+  play("Cellar");
+  play("Curse");
+  play("Done");
+  play("Estate");
+  const view = game.view(0);
+  const [recap] = view.recaps;
+  assert.deepEqual(recap.discarded, ["Curse"]);
+  assert.deepEqual(recap.cleanup, ["Estate", "Estate"]);
+  assert.deepEqual(recap.played, ["Cellar", "Copper", "Copper"]);
+  assert.deepEqual(
+    view.log.filter((e) => e.discardedBy === 1).map((e) => e.message),
+    ["Bot discarded Estate ×2 (Cleanup).", "Bot discarded Curse (Cellar)."],
+  );
+  assert.ok(!view.log.some((e) => e.cards.includes("Province")));
 });
 test("a recap keeps both buys separate from a free gain and groups only the AI's own plays", () => {
   const { game, play } = match([
@@ -199,9 +242,18 @@ test("opponent reactions and discards do not appear in the bot's recap", () => {
   play("Pass");
   play("Estate");
   play("Estate");
+  assert.deepEqual(
+    game.view(1).log.slice(0, 2),
+    Array(2).fill({
+      message: "Human discarded Estate (Militia).",
+      cards: ["Estate"],
+      discardedBy: 0,
+    }),
+  );
   play("Play treasures");
   play("Silver");
   assert.deepEqual(game.view(0).recaps[0].played, ["Militia", "Copper"]);
+  assert.deepEqual(game.view(0).recaps[0].discarded, []);
   assert.deepEqual(game.view(0).recaps[0].bought, ["Silver"]);
 });
 test("a final AI turn includes cards removed from play and the final purchase", () => {
