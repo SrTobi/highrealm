@@ -653,7 +653,8 @@ function Board({
   );
   const motion = useCardMotion(g, r.me);
   const [confirm, askConfirm] = useState(false);
-  const special = q && q.kind !== "buy" && q.kind !== "action";
+  const canBuy = q?.kind === "action" || q?.kind === "buy";
+  const special = q && !canBuy;
   const discarding = q?.kind === "discard" || q?.kind === "baron";
   const [zone, setZone] = useState("");
   const shelf = useRef<HTMLDivElement>(null);
@@ -714,7 +715,7 @@ function Board({
         active={!inspectMode && choices.supply.has(n)}
         fromHand={
           !inspectMode &&
-          q?.kind === "buy" &&
+          canBuy &&
           choices.supply.has(n) &&
           cards[n].cost - g.discount > g.coins
         }
@@ -828,7 +829,7 @@ function Board({
               <ShoppingBag />
               {g.buys} <small>{g.buys === 1 ? "Buy" : "Buys"}</small>
             </span>
-            <span title={q?.kind === "buy" ? "Total buying power" : "Coins"}>
+            <span title={canBuy ? "Total buying power" : "Coins"}>
               <Coins />
               {budget} <small>{budget === 1 ? "Coin" : "Coins"}</small>
             </span>
@@ -915,18 +916,20 @@ function Board({
                 "Final scores"
               ) : confirm ? (
                 "You still have buying power. End this turn?"
-              ) : q?.kind === "action" ? (
-                g.hand.some((n) => choices.inHand.get(n) === "Play " + n) ? (
-                  "Play an Action or tap a Treasure to start buying"
-                ) : (
-                  "Tap an Action in your hand to play it"
-                )
-              ) : q?.kind === "buy" ? (
+              ) : canBuy ? (
                 choices.supply.size === 0 ? (
-                  "No affordable cards · End your turn"
+                  q.kind === "action" ? (
+                    "Tap an Action in your hand to play it"
+                  ) : (
+                    "No affordable cards · End your turn"
+                  )
                 ) : (
                   <span className="buy-key">
-                    Tap to buy
+                    {q.kind === "action" ? (
+                      <strong>Play an Action or tap a pile to buy</strong>
+                    ) : (
+                      "Tap to buy"
+                    )}
                     <span>{g.coins} in play</span>
                     {g.handCoins > 0 && (
                       <span className="hand-key">+{g.handCoins} from hand</span>
@@ -1323,17 +1326,17 @@ function App() {
               <Coins />2 · Buy
             </h3>
             <p>
-              Tap a Treasure to finish your Actions and play that Treasure. You
-              can undo that tap to return to Actions.
+              You can buy while Actions are still available. Tap a highlighted
+              pile to finish Actions and buy in one move, or tap a Treasure to
+              start buying manually. Your last buy ends your turn.
             </p>
             <p>
-              Tap a highlighted pile to buy. Solid gold borders mean you have
-              enough coins in play. Dashed gold borders mean buying will
-              automatically play Treasures from your hand. The game pays as
-              close to the cost as possible and keeps any surplus for additional
-              buys. You start with one buy. The gold circle shows the price and
-              the dark badge shows how many are left. New cards usually go to
-              your discard pile.
+              Solid gold borders mean you have enough coins in play. Dashed gold
+              borders mean buying will automatically play Treasures from your
+              hand. The game pays as close to the cost as possible and keeps any
+              surplus for additional buys. You start with one buy. The gold
+              circle shows the price and the dark badge shows how many are left.
+              New cards usually go to your discard pile.
             </p>
             <h3>
               <Layers />3 · Clean up

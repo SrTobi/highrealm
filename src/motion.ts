@@ -107,7 +107,9 @@ export function useCardMotion(g: GameView, seat: number) {
       return;
     const fromHand = button?.closest(".hand");
     let target: Target | undefined;
-    if (q.kind === "buy")
+    const purchasing =
+      q.kind === "buy" || (q.kind === "action" && command.startsWith("Buy "));
+    if (purchasing)
       target =
         command === "End turn" ? undefined : fromHand ? "play" : "discard";
     else if (q.kind === "action" || q.kind === "double") target = "play";
@@ -117,12 +119,11 @@ export function useCardMotion(g: GameView, seat: number) {
       (q.kind === "gain" && !["Artisan", "Mine", "Replace"].includes(q.source))
     )
       target = "discard";
-    const hand =
-      q.kind === "buy"
-        ? Array.from(el.querySelectorAll(".hand .tile"), capture).filter(
-            (s) => !!s,
-          )
-        : [];
+    const hand = purchasing
+      ? Array.from(el.querySelectorAll(".hand .tile"), capture).filter(
+          (s) => !!s,
+        )
+      : [];
     pending.current = {
       revision: g.revision,
       turns: g.players[seat].turns,

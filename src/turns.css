@@ -454,6 +454,9 @@
   .buy-key {
     gap: 3px 9px;
   }
+  .buy-key strong {
+    flex-basis: 100%;
+  }
   .buy-key span {
     gap: 4px;
   }

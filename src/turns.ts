@@ -96,7 +96,9 @@ export function boardChoices(
           offer(inHand, name);
       }
     }
-    if (
+    if (q.kind === "action") {
+      for (const name of piles) offer(supply, name, "Buy " + name);
+    } else if (
       ["buy", "destroy", "swindle", "guess"].includes(q.kind) ||
       (q.kind === "gain" && q.source !== "Lurker")
     ) {

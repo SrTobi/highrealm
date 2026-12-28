@@ -285,6 +285,12 @@ try {
     .locator(".hand .tile")
     .evaluateAll((tiles) => tiles.map((t) => t.getAttribute("aria-label")));
   assert.equal(before[0], "Cellar");
+  assert.deepEqual(
+    await border(active.locator(".basics [aria-label=Copper]")),
+    gold,
+  );
+  if (before.filter((name) => name === "Copper").length >= 2)
+    assert.equal((await border(estate))[1], "dashed");
   const copper = active.locator(".hand [aria-label=Copper]").first();
   if (before.includes("Copper")) {
     assert.equal(
@@ -311,6 +317,7 @@ try {
   await active.locator(".hand [aria-label=Cellar].active").first().click();
   const banner = active.locator('[data-choice="discard"] .discard-prompt');
   await banner.waitFor();
+  assert.equal(await active.locator(".supply .tile.active").count(), 0);
   assert.match(await banner.innerText(), /Discard any number/);
   assert.match(await banner.innerText(), /Optional/);
   assert.equal(await active.locator("dialog[open]").count(), 0);

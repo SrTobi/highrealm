@@ -219,6 +219,21 @@ export class Game {
     }
     this.note(p.name + " played " + cardList(names) + ".", ...names);
   }
+  private affordable(money: string[]) {
+    if (!this.buys) return [];
+    const budget = this.coins + treasureCoins(money, this.silverBonus);
+    return this.available.filter((c) => this.cost(c) <= budget);
+  }
+  private buy(name: string, money: string[]) {
+    // Reserve only the treasures needed now. Surplus carries over to later buys.
+    const price = this.cost(name);
+    this.playTreasures(payment(money, price - this.coins, this.silverBonus));
+    this.coins -= price;
+    this.buys--;
+    this.activity.paid.push(price);
+    this.activity.bought.push(name);
+    this.gain(this.current, name, "discard", price);
+  }
   get empty() {
     return Object.values(this.supply).filter((n) => !n).length;
   }
@@ -304,7 +319,7 @@ export class Game {
       actions: this.actions,
       coins: this.coins,
       handCoins:
-        this.prompt?.kind === "buy" &&
+        (this.prompt?.kind === "buy" || this.prompt?.kind === "action") &&
         this.buys > 0 &&
         this.prompt.seat === index
           ? treasureCoins(p.hand.filter(treasure), this.silverBonus)
@@ -411,15 +426,23 @@ export class Game {
         this.buys = this.actions = 1;
         this.note(p.name + " · Turn " + (p.turns + 1));
       }
+      let bought = phase === "buy" && this.activity.bought.length > 0;
       while (phase !== "buy" && this.actions && p.hand.some(action)) {
         autoPasses = 0;
-        const c = yield* this.ask(p, "action", "Play an Action", [
+        const money = p.hand.filter(treasure);
+        const c = yield* this.ask(p, "action", "Play an Action or buy a card", [
           ...p.hand.filter(action),
-          ...p.hand.filter(treasure).map((name) => "Play " + name),
+          ...money.map((name) => "Play " + name),
+          ...this.affordable(money).map((name) => "Buy " + name),
           "Skip actions",
         ]);
         if (c === "Skip actions") break;
-        // Tapping a Treasure can enter the Buy phase in one undoable move.
+        // Distinguish buying a pile from playing the same card in hand.
+        if (c.startsWith("Buy ")) {
+          this.buy(c.slice(4), money);
+          bought = true;
+          break;
+        }
         if (c.startsWith("Play ")) {
           this.playTreasures([c.slice(5)]);
           break;
@@ -429,12 +452,10 @@ export class Game {
         p.played.push(c);
         yield* this.play(c);
       }
-      let bought = phase === "buy" && this.activity.bought.length > 0;
       phase = "start";
       while (this.buys) {
         const money = p.hand.filter(treasure);
-        const budget = this.coins + treasureCoins(money, this.silverBonus);
-        const affordable = this.available.filter((c) => this.cost(c) <= budget);
+        const affordable = this.affordable(money);
         // Include free purchases. If nobody can act for a full circuit,
         // yield control instead of spinning forever on a stalled table.
         if (!affordable.length && autoPasses < this.players.length) {
@@ -455,18 +476,8 @@ export class Game {
             choice === "Play treasures" ? money : [choice.slice(5)],
           );
         } else {
-          // Reserve only the treasures needed for this purchase. The remaining
-          // buying power is still available for additional buys this turn.
-          const price = this.cost(choice);
-          this.playTreasures(
-            payment(money, price - this.coins, this.silverBonus),
-          );
-          this.coins -= price;
-          this.activity.paid.push(price);
-          this.buys--;
+          this.buy(choice, money);
           bought = true;
-          this.activity.bought.push(choice);
-          this.gain(p, choice, "discard", price);
         }
       }
       this.history.length = 0;

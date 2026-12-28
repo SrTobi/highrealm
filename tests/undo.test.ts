@@ -89,6 +89,40 @@ test("skipping actions and playing Treasures can be stepped back before cleanup"
   assert.equal(g.move(0, g.revision, "Undo"), false);
 });
 
+test("one undo returns a discounted direct buy and its payment to the Action phase", () => {
+  const { g, move, state } = turn([
+    "Festival",
+    "Bridge",
+    "Village",
+    "Gold",
+    "Copper",
+  ]);
+  g.supply.Silver = 0;
+  move("Festival");
+  move("Bridge");
+  assert.equal(g.prompt?.kind, "action");
+  assert.ok(g.prompt?.options.includes("Village"));
+  assert.ok(g.prompt?.options.includes("Buy Village"));
+  assert.ok(!g.prompt?.options.includes("Buy Silver"));
+  const before = state();
+  move("Buy Village");
+  assert.equal(g.prompt?.kind, "buy");
+  assert.equal(g.coins, 1);
+  assert.equal(g.buys, 2);
+  assert.deepEqual(g.current.hand, ["Village", "Gold", "Copper"]);
+  assert.equal(g.current.discard.at(-1), "Village");
+  assert.ok(!g.prompt?.options.includes("Play Gold"));
+  move("Undo");
+  assert.deepEqual(state(), before);
+  move("Buy Gold");
+  assert.equal(g.coins, 1);
+  assert.deepEqual(g.current.played, ["Festival", "Bridge", "Gold"]);
+  assert.equal(g.current.discard.at(-1), "Gold");
+  assert.equal(g.move(0, g.revision, "Play Copper"), false);
+  move("Undo");
+  assert.deepEqual(state(), before);
+});
+
 test("a Treasure shortcut respects the Merchant bonus and undoes in one step", () => {
   const { g, move, state } = turn([
     "Merchant",

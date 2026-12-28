@@ -64,6 +64,9 @@ test("on-board decisions only offer commands valid in that zone", () => {
       "Moat",
       "Play Copper",
       "Play Silver",
+      "Buy Moat",
+      "Buy Copper",
+      "Buy Estate",
       "Skip actions",
     ]),
     hand,
@@ -73,7 +76,10 @@ test("on-board decisions only offer commands valid in that zone", () => {
   assert.equal(beforeBuy.inHand.get("Copper"), "Play Copper");
   assert.equal(beforeBuy.inHand.has("Estate"), false);
   assert.deepEqual(beforeBuy.inline, ["Skip actions"]);
-  assert.equal(beforeBuy.supply.size, 0);
+  assert.equal(beforeBuy.supply.get("Moat"), "Buy Moat");
+  assert.equal(beforeBuy.supply.get("Copper"), "Buy Copper");
+  assert.equal(beforeBuy.supply.get("Estate"), "Buy Estate");
+  assert.equal(beforeBuy.supply.has("Village"), false);
   const cellar = boardChoices(
     prompt("discard", "Cellar", [...hand, "Done"]),
     hand,
@@ -274,6 +280,32 @@ test("a final AI turn includes cards removed from play and the final purchase", 
   assert.deepEqual(game.recaps[0].income, { "Mining Village": 2, Gold: 6 });
 });
 
+test("a direct final buy during Actions pays with Merchant and immediately cleans up", () => {
+  const { game, play } = match(["Merchant", "Cellar", "Silver"]);
+  game.current.deck = ["Estate"];
+  play("Merchant");
+  assert.equal(game.prompt?.kind, "action");
+  assert.equal(game.view(1).handCoins, 3);
+  assert.equal(game.view(0).handCoins, 0);
+  assert.ok(!game.move(1, game.revision, "Buy Smithy"));
+  assert.ok(!game.move(0, game.revision, "Buy Silver"));
+  play("Buy Silver");
+  assert.equal(game.turn, 0);
+  assert.ok(!game.view(1).canUndo);
+  const [recap] = game.recaps;
+  assert.deepEqual(recap.income, { Merchant: 1, Silver: 2 });
+  assert.deepEqual(recap.bought, ["Silver"]);
+  assert.deepEqual(recap.paid, [3]);
+  assert.deepEqual(recap.cleanup, ["Cellar", "Estate"]);
+});
+test("a direct buy cannot interrupt an unresolved action", () => {
+  const { game, play } = match(["Cellar", "Moat", "Gold"]);
+  play("Cellar");
+  assert.equal(game.view(1).handCoins, 0);
+  assert.equal(game.move(1, game.revision, "Buy Silver"), false);
+  play("Done");
+  assert.ok(game.prompt?.options.includes("Buy Silver"));
+});
 test("buy directly with exact change, retaining unneeded Treasures for a second buy", () => {
   const { game, play } = match([
     "Market",
