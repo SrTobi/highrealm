@@ -1241,7 +1241,7 @@ function App() {
             <p>
               You start with one action. Tap a highlighted Action in your hand
               to play it. Some cards let you draw, play more Actions or affect
-              other players. A blue banner tells you when to discard. Tap a card
+              other players. A pink banner tells you when to discard. Tap a card
               marked <b>Discard</b> to send it to the discard pile. For optional
               discards, tap <b>Done</b> when you’re finished. Use the magnifier
               to inspect a card safely.
