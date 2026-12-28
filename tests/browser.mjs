@@ -163,8 +163,9 @@ try {
   assert.ok(await undo.isDisabled());
   await active.locator(".kingdom [aria-label=Cellar].active").click();
   await other.locator('[data-choice="buy"]').waitFor();
+  // The two clients can receive the turn change in either order.
+  await undo.waitFor({ state: "detached" });
   assert.equal(await active.locator("dialog[open]").count(), 0);
-  assert.equal(await undo.count(), 0);
   assert.ok(
     await other.getByRole("button", { name: "Undo", exact: true }).isDisabled(),
   );
