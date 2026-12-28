@@ -638,9 +638,9 @@ export const presets: Record<string, string[]> = {
       ",",
     ),
 };
-export function shuffle<T>(list: T[]) {
+export function shuffle<T>(list: T[], random = Math.random) {
   for (let i = list.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     [list[i], list[j]] = [list[j], list[i]];
   }
   return list;

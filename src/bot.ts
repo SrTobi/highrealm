@@ -1,3 +1,4 @@
+import { preference, weighted, type Policy } from "./strategy.ts";
 import { cards, is } from "./cards.ts";
 import { type Game, owned, score } from "./game.ts";
 
@@ -16,14 +17,17 @@ export function playBots(g: Game, isBot: (seat: number) => boolean) {
 }
 
 // Deliberately use the multiset of owned cards, never the order of the deck.
-export function botMove(g: Game) {
+// Omitting the policy preserves the deterministic reference bot for evaluation.
+export function botMove(g: Game, policy?: Policy, random = Math.random) {
   const { options, kind, seat, source, context } = g.prompt!;
   const p = g.players[seat],
     h = p.hand,
     all = owned(p);
   const count = (c: string, list = all) => list.filter((t) => c === t).length;
   const remaining = Math.min(g.supply.Province, g.supply.Sunspire ?? Infinity);
-  const close = remaining <= 3 || g.empty >= 2;
+  const close =
+    remaining <= (policy ? Math.round(policy.weights.endgame) : 3) ||
+    g.empty >= 2;
   const action = (c: string) => is(c, "Action");
   const treasure = (c: string) => is(c, "Treasure");
   const voyages = all.filter((n) => cards[n].next).length;
@@ -70,7 +74,7 @@ export function botMove(g: Game) {
       (close ? 0.35 : 1)
     );
   };
-  const price = (c: string) => {
+  const basePrice = (c: string) => {
     if (c === "Sunspire") return 180;
     if (c === "Diamond")
       return !close && remaining >= 6 && !count(c) ? 105 : 26;
@@ -82,7 +86,9 @@ export function botMove(g: Game) {
     if (["Victory Arch", "Laurels", "Coral Garden"].includes(c)) {
       const points = score({ ...p, hand: [...h, c] }) - score(p);
       if (!points) return -1;
-      return points >= 6 ? points * 17 : points * (close ? 15 : 3.1);
+      return points >= 6
+        ? points * 17
+        : points * (close ? 15 : policy ? policy.weights.scoring : 3.1);
     }
     if (c === "Province") return 100;
     if (c === "Silk Bale") return kind === "buy" ? 14 : 7;
@@ -164,7 +170,7 @@ export function botMove(g: Game) {
     )
       return cards[c].cost * 1.6 + Math.min(9, voyages * 3) - count(c) * 2;
     if (c === "Duchy") return close ? 40 : remaining <= 4 ? 11 : 0;
-    if (c === "Estate") return remaining <= 2 ? 17 : -1;
+    if (c === "Estate") return policy && close ? 26 : remaining <= 2 ? 17 : -1;
     if (c === "Gardens") return close && all.length >= 20 ? 24 : 0;
     if (c === "Duke") return close && count("Duchy") >= 2 ? 23 : 0;
     if (c === "Gold") return 18;
@@ -197,9 +203,35 @@ export function botMove(g: Game) {
       (!cards[c].actions && terminals >= villages + 2 ? 6 : 0)
     );
   };
+  const price = (c: string) => {
+    const base = basePrice(c);
+    // A card with no sale value can still help a mandatory gain, but an
+    // optional purchase should improve the deck enough to justify the draw.
+    if (policy && kind === "buy" && action(c) && base > 0) {
+      if (base < policy.weights.minimum && !is(c, "Victory")) return -1;
+      if (c === "Witch" && !g.supply.Curse) return -1;
+    }
+    if (policy && c === "Diamond" && p.turns > 12) return 25;
+    if (policy && c === "Strongbox" && p.turns > 12) return 20;
+    // Keep exclusions and major scoring/upgrade decisions intact.
+    if (!policy || base <= 0 || base >= 40 || c === "Estate" || c === "Duchy")
+      return base;
+    return (
+      base +
+      preference(policy, c, {
+        copies: count(c),
+        excessActions: terminals - villages,
+        lowValue:
+          count("Curse") + count("Estate") + Math.max(0, count("Copper") - 3),
+        voyages,
+        late: close,
+      })
+    );
+  };
   const only = options.filter((c) => Object.hasOwn(cards, c));
   const actions = h.filter(action);
   const play = (c: string) => {
+    if (policy && c === "Chapel" && !junk.length) return -1;
     if (c === "Dockhand" && !g.playedActions) return 27;
     if (c === "Drydock" && !junk.length) return -1;
     if (c === "Lion Carver" && !h.includes("Estate")) return -1;
@@ -229,7 +261,8 @@ export function botMove(g: Game) {
     if (c === "Coin Press" && h.includes("Copper")) return 8;
     if (c === "Throne Room") return actions.some((t) => t !== c) ? 23 : -1;
     if (c === "Village" || c === "Mining Village") return 22;
-    if (c === "Chapel") return junk.length > 1 ? 10 : 0;
+    if (c === "Chapel")
+      return junk.length > 1 ? (policy && p.turns < 6 ? 18 : 10) : 0;
     if (
       ["Remodel", "Replace", "Upgrade", "Trading Post"].includes(c) &&
       !junk.length
@@ -248,13 +281,17 @@ export function botMove(g: Game) {
   switch (kind) {
     case "action":
     case "double": {
-      const t = best(only, play);
+      const t = policy
+        ? weighted(only, play, 0.95, random, 2)
+        : best(only, play);
       return play(t) < 0 ? options.at(-1)! : t;
     }
     case "buy": {
       if (options.includes("Play treasures")) return "Play treasures";
       if (!only.length) return "End turn";
-      const t = best(only, price);
+      const t = policy
+        ? weighted(only, price, policy.weights.temperature, random, 10)
+        : best(only, price);
       return price(t) > 0 ? t : "End turn";
     }
     case "gain":

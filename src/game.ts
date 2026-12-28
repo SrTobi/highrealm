@@ -150,6 +150,7 @@ export class Game {
   // Number of physical Duration cards already in play when the turn began.
   private carried = 0;
   private flow: Steps;
+  private readonly random: () => number;
   private history: ReturnType<Game["checkpoint"]>[] = [];
 
   // An Action and its nested decisions form one move. At these two prompts
@@ -177,7 +178,8 @@ export class Game {
   }
 
   private take(p: Player, n: number) {
-    if (p.deck.length < n) p.deck.push(...shuffle(p.discard.splice(0)));
+    if (p.deck.length < n)
+      p.deck.push(...shuffle(p.discard.splice(0), this.random));
     const taken = p.deck.splice(0, n);
     // Drawing, inspecting, or revealing cards can never be undone, even
     // when an effect puts them right back in the same order.
@@ -192,12 +194,17 @@ export class Game {
     names: string[],
     set: string[],
     first = Math.floor(Math.random() * names.length),
+    random = Math.random,
   ) {
+    this.random = random;
     this.turn = first;
     this.players = names.map((name) => {
       const p = {
         name,
-        deck: shuffle([...Array(7).fill("Copper"), ...Array(3).fill("Estate")]),
+        deck: shuffle(
+          [...Array(7).fill("Copper"), ...Array(3).fill("Estate")],
+          random,
+        ),
         hand: [],
         discard: [],
         played: [],
