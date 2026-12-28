@@ -69,13 +69,16 @@ GitHub Pages serves static files. To enable rooms, host the Node server separate
 
 ## Rules and assets
 
-The library includes seven basic cards, 26 Highrealm Kingdom cards and 26 Veiled Court Kingdom cards. Choose one of ten preset kingdoms or build your own from both sets.
+The 109 cards include 100 Kingdom piles and nine basic supply piles. Each game uses ten Kingdom piles.
+
+- **Tides of Fortune** adds 25 Kingdom cards. A Duration stays in play through your next turn. Its delayed benefits resolve before your next Action, and the card leaves play at that turn’s cleanup. Playing one twice gives both sets of benefits twice and keeps one physical card in play. Throne Room itself leaves play normally.
+- **Golden Age** adds 23 Kingdom cards. Including any one of them also adds Diamond (cost 9, worth 5 coins) and Sunspire (cost 12, worth 10 VP) to the basic supply. Emptying Sunspire ends the game at cleanup, as does emptying Province or three piles. Public VP tokens count toward your final score without adding cards to your deck.
 
 The card descriptions are written for this interface. The illustrations in `public/art` were generated for this project. The app bundles fonts via Fontsource and uses Lucide icons. The production build includes third-party notices in `THIRD-PARTY-NOTICES.md`.
 
 ## Development
 
-- `src/cards.ts` defines cards, common bonuses and presets.
+- `src/cards.ts` defines the core sets, supply and presets. `src/expansions.ts` defines Tides of Fortune and Golden Age, including the bonuses shared by the rules and card faces.
 - `src/game.ts` resolves turns using generators that pause on a player choice. Commands must match the current seat, revision and allowed options.
 - `src/bot.ts` ranks legal moves using deck composition, action availability, money, supply and game progress. Bots use heuristics and do not look at the order of the deck.
 - `server.ts` handles rooms, connections and bot scheduling.

@@ -1,5 +1,6 @@
 import { groupCards, type Recap, type TurnActivity } from "./turns.ts";
-import { basic, cards, is, shuffle, sorted } from "./cards.ts";
+import { describe, type Benefits } from "./expansions.ts";
+import { basicSupply, cards, is, shuffle, sorted } from "./cards.ts";
 
 export type Player = {
   name: string;
@@ -7,6 +8,8 @@ export type Player = {
   deck: string[];
   discard: string[];
   played: string[];
+  pending: string[];
+  tokens: number;
   turns: number;
 };
 export type Prompt = {
@@ -25,16 +28,17 @@ export function owned(p: Player) {
 export function score(p: Player) {
   const list = owned(p);
   const duchies = list.filter((c) => c === "Duchy").length;
-  return list.reduce(
-    (n, c) =>
-      n +
-      (c === "Gardens"
-        ? Math.floor(list.length / 10)
-        : c === "Duke"
-          ? duchies
-          : cards[c].vp),
-    0,
-  );
+  const durations = list.filter((n) => cards[n].next).length;
+  const variety = new Set(list.filter(treasure)).size;
+  const variable: Record<string, number> = {
+    "Coral Garden": Math.floor(durations / 2),
+    "Sea Scepter": Math.floor(durations / 3),
+    "Victory Arch": 2 + variety,
+    Laurels: 1 + Math.floor(p.tokens / 3),
+    Gardens: Math.floor(list.length / 10),
+    Duke: duchies,
+  };
+  return list.reduce((n, c) => n + (variable[c] ?? cards[c].vp), p.tokens);
 }
 export function remove(list: string[], c: string) {
   const i = list.indexOf(c);
@@ -93,6 +97,8 @@ export function payment(
 function emptyActivity(): TurnActivity {
   return {
     played: [],
+    arrivals: [],
+    tokens: 0,
     bought: [],
     discarded: [],
     cleanup: [],
@@ -127,6 +133,8 @@ export class Game {
   winners: number[] = [];
   recaps: Recap[] = [];
   private activity = emptyActivity();
+  // Number of physical Duration cards already in play when the turn began.
+  private carried = 0;
   private flow: Steps;
   private history: ReturnType<Game["checkpoint"]>[] = [];
 
@@ -179,12 +187,14 @@ export class Game {
         hand: [],
         discard: [],
         played: [],
+        pending: [],
+        tokens: 0,
         turns: 0,
       };
       this.draw(p, 5);
       return p;
     });
-    for (const c of [...basic, ...sorted(set)])
+    for (const c of [...basicSupply(set), ...sorted(set)])
       this.supply[c] = victory(c) ? (names.length === 2 ? 8 : 12) : 10;
     Object.assign(this.supply, {
       Copper: 60 - 7 * names.length,
@@ -207,6 +217,29 @@ export class Game {
     const { income } = this.activity;
     income[source] = (income[source] ?? 0) + amount;
   }
+  private award(source: string, n = 1) {
+    this.current.tokens += n;
+    this.activity.tokens += n;
+    this.note(
+      this.current.name +
+        " earned " +
+        n +
+        " VP token" +
+        (n === 1 ? "" : "s") +
+        " (" +
+        source +
+        ").",
+      source,
+    );
+  }
+  private applyBenefits(name: string, b: Benefits) {
+    if (b.draw) this.draw(this.current, b.draw);
+    this.actions += b.actions ?? 0;
+    this.buys += b.buys ?? 0;
+    this.earn(name, b.coins ?? 0);
+    this.discount += b.discount ?? 0;
+    if (b.tokens) this.award(name, b.tokens);
+  }
   private playTreasures(names: string[]) {
     if (!names.length) return;
     const p = this.current;
@@ -214,6 +247,7 @@ export class Game {
     for (const name of names) {
       remove(p.hand, name);
       this.earn(name, cards[name].coins);
+      if (name === "Jade Cup") this.award(name);
       this.activity.played.push(name);
       p.played.push(name);
     }
@@ -233,6 +267,7 @@ export class Game {
     this.activity.paid.push(price);
     this.activity.bought.push(name);
     this.gain(this.current, name, "discard", price);
+    if (name === "Silk Bale") this.award(name);
   }
   get empty() {
     return Object.values(this.supply).filter((n) => !n).length;
@@ -284,6 +319,7 @@ export class Game {
     if (!this.prompt.options.includes(value)) return false;
     const active = this.turn;
     const completedTurns = this.current.turns;
+    const activity = this.activity;
     const phase = this.prompt.kind;
     if (byBot || seat !== active || value === "End turn")
       this.history.length = 0;
@@ -298,11 +334,10 @@ export class Game {
           id: this.revision,
           seat: active,
           turn: completedTurns + 1,
-          ...this.activity,
+          ...activity,
         });
         this.recaps.length = Math.min(12, this.recaps.length);
       }
-      this.activity = emptyActivity();
     }
     return true;
   }
@@ -339,6 +374,8 @@ export class Game {
         discard: q.discard.length,
         top: q.discard.at(-1),
         played: q.played,
+        pending: q.pending,
+        tokens: q.tokens,
         vp: this.winners.length || i === index ? score(q) : null,
         collection: this.winners.length ? sorted(owned(q)) : undefined,
       })),
@@ -425,6 +462,21 @@ export class Game {
         this.coins = this.discount = this.merchants = this.playedActions = 0;
         this.buys = this.actions = 1;
         this.note(p.name + " · Turn " + (p.turns + 1));
+        this.carried = p.played.length;
+        for (const name of p.pending.splice(0)) {
+          const next = cards[name].next!;
+          this.activity.arrivals.push(name);
+          this.applyBenefits(name, next);
+          this.note(
+            p.name +
+              " resolved " +
+              name +
+              " · " +
+              describe(next).join(", ") +
+              ".",
+            name,
+          );
+        }
       }
       let bought = phase === "buy" && this.activity.bought.length > 0;
       while (phase !== "buy" && this.actions && p.hand.some(action)) {
@@ -481,11 +533,22 @@ export class Game {
         }
       }
       this.history.length = 0;
-      p.discard.push(...p.played.splice(0));
+      // A repeated play creates multiple returns but only one physical card.
+      p.discard.push(
+        ...p.played.splice(0, this.carried),
+        ...p.played.filter((name) => !cards[name].next),
+      );
+      p.played = p.played.filter((name) => cards[name].next);
       this.discard(p, "Cleanup", ...p.hand.splice(0));
       this.draw(p, 5);
       p.turns++;
-      if (!this.supply.Province || this.empty >= 3) {
+      // Credit the next seat’s start-of-turn income to its own receipt.
+      this.activity = emptyActivity();
+      if (
+        !this.supply.Province ||
+        this.supply.Sunspire === 0 ||
+        this.empty >= 3
+      ) {
         const points = this.players.map(score);
         const best = Math.max(...points);
         const tie = this.players
@@ -558,10 +621,8 @@ export class Game {
       this.history.length = 0;
       for (const q of others) if (!(yield* this.react(q, c))) targets.push(q);
     }
-    this.draw(p, d.draw);
-    this.actions += d.actions;
-    this.earn(c, d.coins);
-    this.buys += d.buys;
+    this.applyBenefits(c, d);
+    if (d.next) p.pending.push(c);
     const choose = (
       kind: string,
       title: string,
@@ -578,6 +639,129 @@ export class Game {
       if (b === "Gain Gold") this.gain(p, "Gold");
     };
     switch (c) {
+      case "Net Mender":
+        if (yield* this.select(p, c, "discard", 1, true)) this.draw(p, 2);
+        break;
+      case "Flying Fish":
+      case "Pearl Palace":
+        if (p.played.some((n) => cards[n].next))
+          this.earn(c, c === "Flying Fish" ? 1 : 2);
+        break;
+      case "Dockhand":
+        if (this.playedActions === 1) this.buys++;
+        break;
+      case "Star Pilot": {
+        const options = p.discard.filter((n) => cards[n].next);
+        if (!options.length) break;
+        const t = yield* choose("recover", "Return a Duration to your hand?", [
+          ...options,
+          "Pass",
+        ]);
+        if (t !== "Pass") {
+          remove(p.discard, t);
+          h.push(t);
+          this.note(p.name + " recovered " + t + ".", t);
+        }
+        break;
+      }
+      case "Pearl Hunter": {
+        const t = this.take(p, 1)[0];
+        if (t) {
+          h.push(t);
+          this.note(p.name + " revealed " + t + ".", t);
+          if (treasure(t)) this.earn(c, 2);
+        }
+        break;
+      }
+      case "Hidden Cove": {
+        const t = yield* choose(
+          "gain",
+          "Gain a card up to 3 · Durations go to hand",
+          upto(3),
+        );
+        if (t) this.gain(p, t, cards[t].next ? "hand" : "discard");
+        break;
+      }
+      case "Fleet Admiral":
+        this.earn(c, Math.min(3, p.played.filter((n) => cards[n].next).length));
+        break;
+      case "Fish Auction":
+      case "Glassblower": {
+        const fish = c === "Fish Auction";
+        const opts = h.filter(fish ? victory : treasure);
+        if (!opts.length) break;
+        const t = yield* choose(
+          "discard",
+          fish
+            ? "Discard a Victory card for +2 Coins?"
+            : "Discard a Treasure for a VP token and a card?",
+          [...opts, "Done"],
+        );
+        if (t !== "Done") {
+          remove(h, t);
+          this.discard(p, c, t);
+          if (fish) this.earn(c, 2);
+          else {
+            this.award(c);
+            this.draw(p, 1);
+          }
+        }
+        break;
+      }
+      case "Coin Press":
+      case "Gem Cutter":
+      case "Lion Carver": {
+        const opts = h.filter((n) =>
+          c === "Lion Carver"
+            ? victory(n)
+            : n === (c === "Coin Press" ? "Copper" : "Silver"),
+        );
+        if (!opts.length) break;
+        const t = yield* choose("trash", d.text, [...opts, "Done"]);
+        if (t !== "Done") {
+          remove(h, t);
+          this.trash.push(t);
+          this.note(p.name + " trashed " + t + ".", t);
+          if (c === "Gem Cutter") this.gain(p, "Gold");
+          else this.earn(c, c === "Coin Press" ? 1 : 3);
+          this.award(c, c === "Coin Press" ? 1 : 2);
+        }
+        break;
+      }
+      case "Apiary":
+        if (p.tokens) this.earn(c, 1);
+        else this.award(c);
+        break;
+      case "Chronicler":
+        if (this.playedActions >= 3) this.award(c);
+        break;
+      case "Guild House":
+        if (p.tokens >= 3) this.draw(p, 1);
+        break;
+      case "Citrus Grove":
+        if (p.tokens >= 2) this.buys++;
+        break;
+      case "Sun Herald":
+        if (!p.tokens) this.award(c);
+        break;
+      case "Paymaster":
+        this.earn(c, Math.min(3, new Set(h.filter(treasure)).size));
+        break;
+      case "Silk Weaver":
+        if (h.some(victory)) this.actions++;
+        break;
+      case "Opera House":
+        if (p.tokens >= 4) this.award(c);
+        break;
+      case "Coronation":
+        if (h.includes("Province")) this.award(c);
+        break;
+      case "Gold Crucible":
+        if (h.includes("Gold") || h.includes("Diamond")) this.award(c);
+        break;
+      case "High Aqueduct":
+        if (p.tokens >= 3) this.earn(c, 1);
+        break;
       case "Cellar":
         this.draw(p, yield* this.select(p, c, "discard", h.length, true));
         break;
@@ -658,6 +842,7 @@ export class Game {
           this.discard(q, c, ...list);
         }
         break;
+      case "Master Builder":
       case "Workshop":
       case "Ironworks":
       case "Artisan": {
@@ -667,6 +852,7 @@ export class Game {
           upto(c === "Artisan" ? 5 : 4),
         );
         this.gain(p, t, c === "Artisan" ? "hand" : "discard");
+        if (c === "Master Builder" && victory(t)) this.award(c, 2);
         if (c === "Ironworks" && t) {
           if (action(t)) this.actions++;
           if (treasure(t)) this.earn(c, 1);
@@ -703,11 +889,13 @@ export class Game {
         }
         break;
       }
+      case "Drydock":
       case "Mine":
       case "Remodel":
       case "Upgrade":
       case "Replace": {
-        const mine = c === "Mine",
+        const dock = c === "Drydock",
+          mine = c === "Mine",
           upgrade = c === "Upgrade";
         if (mine && !h.some(treasure)) break;
         const t = yield* choose(
@@ -719,14 +907,17 @@ export class Game {
         remove(h, t);
         this.trash.push(t);
         this.note(p.name + " trashed " + t + ".", t);
-        const cap = this.cost(t) + (mine ? 3 : upgrade ? 1 : 2);
+        const cap = this.cost(t) + (mine || dock ? 3 : upgrade ? 1 : 2);
         const opts = upto(cap).filter(
-          (x) => (!mine || treasure(x)) && (!upgrade || this.cost(x) === cap),
+          (x) =>
+            (!dock || cards[x].next) &&
+            (!mine || treasure(x)) &&
+            (!upgrade || this.cost(x) === cap),
         );
         const next = yield* choose(
           "gain",
           "Gain " +
-            (mine ? "a Treasure" : "a card") +
+            (mine ? "a Treasure" : dock ? "a Duration" : "a card") +
             " costing " +
             (upgrade ? "exactly " : "up to ") +
             cap,

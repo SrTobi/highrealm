@@ -3,6 +3,8 @@ import type { Prompt } from "./game.ts";
 
 export type TurnActivity = {
   played: string[];
+  arrivals: string[];
+  tokens: number;
   bought: string[];
   discarded: string[];
   cleanup: string[];

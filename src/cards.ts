@@ -1,4 +1,14 @@
+import {
+  tidesCards,
+  goldenBasics,
+  goldenCards,
+  type Benefits,
+} from "./expansions.ts";
+
 export type Card = {
+  next?: Benefits;
+  tokens?: number;
+  discount?: number;
   name: string;
   art: number;
   cost: number;
@@ -520,7 +530,37 @@ action(
   "Name a card. Reveal your top card and draw it if it matches.",
 );
 export const veiledCourt = Object.keys(cards).slice(33);
-export const kingdom = [...base, ...veiledCourt];
+for (const c of [...tidesCards, ...goldenBasics, ...goldenCards])
+  cards[c.name] = c;
+export const tides = tidesCards.map((c) => c.name);
+export const goldenAge = goldenCards.map((c) => c.name);
+export const royalSupply = goldenBasics.map((c) => c.name);
+export const sets: Record<string, string[]> = {
+  Highrealm: base,
+  "Veiled Court": veiledCourt,
+  "Tides of Fortune": tides,
+  "Golden Age": goldenAge,
+};
+export const kingdom = Object.values(sets).flat();
+export function cardSet(name: string) {
+  if (royalSupply.includes(name)) return "Golden Age";
+  return Object.keys(sets).find((s) => sets[s].includes(name)) ?? "Highrealm";
+}
+export function basicSupply(set: string[]) {
+  return set.some((n) => goldenAge.includes(n))
+    ? [
+        "Copper",
+        "Silver",
+        "Gold",
+        "Diamond",
+        "Estate",
+        "Duchy",
+        "Province",
+        "Sunspire",
+        "Curse",
+      ]
+    : basic;
+}
 export const is = (c: string, t: string) => cards[c]?.types.includes(t);
 export const sorted = (cs: string[]) =>
   [...cs].sort((a, b) => cards[a].cost - cards[b].cost || a.localeCompare(b));
@@ -563,6 +603,38 @@ export const presets: Record<string, string[]> = {
     ),
   "River Crossing":
     "Bridge,Mill,Mining Village,Patrol,Shanty Town,Artisan,Council Room,Market,Militia,Workshop".split(
+      ",",
+    ),
+  "Lantern Harbor":
+    "Tide Bell,Mail Boat,Net Mender,Harbor Light,Flying Fish,Dockhand,Red Sail,Cliff Mills,Spice Cog,Fleet Admiral".split(
+      ",",
+    ),
+  "The Coral Coast":
+    "Channel Marker,Sea Caves,Star Pilot,Breakwater,Coral Garden,Hidden Cove,Storm Whale,Drydock,Sea Scepter,Pearl Palace".split(
+      ",",
+    ),
+  "Against the Wind":
+    "Star Compass,Silk Armada,Sunset Isle,Fish Auction,Pearl Hunter,Throne Room,Village,Remodel,Militia,Moat".split(
+      ",",
+    ),
+  "City of Light":
+    "Apiary,Coin Press,Sun Herald,Silk Bale,Glassblower,Paymaster,Guild House,Grand Fountain,Coronation,Laurels".split(
+      ",",
+    ),
+  "The Grand Tour":
+    "Chronicler,Citrus Grove,Silk Weaver,State Coach,Master Builder,Opera House,Strongbox,Victory Arch,Lion Carver,High Aqueduct".split(
+      ",",
+    ),
+  "The Royal Mint":
+    "Coin Press,Gem Cutter,Jade Cup,Gold Crucible,Bridge,Merchant,Mine,Market,Patrol,Sun Herald".split(
+      ",",
+    ),
+  "The Silk Route":
+    "Mail Boat,Hidden Cove,Cliff Mills,Silk Armada,Sea Caves,Silk Bale,Chronicler,Grand Fountain,Laurels,Gold Crucible".split(
+      ",",
+    ),
+  "A Crown at Sea":
+    "Fleet Admiral,Tide Bell,Star Compass,Sun Herald,Jade Cup,High Aqueduct,Throne Room,Steward,Mill,Workshop".split(
       ",",
     ),
 };

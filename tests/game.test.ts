@@ -8,6 +8,9 @@ import {
   kingdom,
   base,
   veiledCourt,
+  tides,
+  goldenAge,
+  royalSupply,
   shuffle,
 } from "../src/cards.ts";
 import { botMove } from "../src/bot.ts";
@@ -26,7 +29,10 @@ function move(g: Game, choice: string) {
 test("every card has unique local art and every preset has ten valid Kingdom piles", () => {
   assert.equal(base.length, 26);
   assert.equal(veiledCourt.length, 26);
-  assert.equal(new Set(Object.values(cards).map((c) => c.art)).size, 59);
+  assert.equal(tides.length, 25);
+  assert.equal(goldenAge.length + royalSupply.length, 25);
+  assert.equal(kingdom.length, 100);
+  assert.equal(new Set(Object.values(cards).map((c) => c.art)).size, 109);
   for (const c of Object.values(cards))
     assert.ok(existsSync("public/art/" + c.art + ".webp"));
   for (const list of Object.values(presets)) {
