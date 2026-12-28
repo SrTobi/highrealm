@@ -99,6 +99,25 @@ test("Bridge changes Upgrade costs and Ironworks pays both bonuses", () => {
   assert.equal(g.current.hand.length, before + 1);
   assert.equal(g.actions, 3);
 });
+test("required discard prompts count down only cards the player can discard", () => {
+  const g = fixture();
+  const defender = g.players[1];
+  defender.hand = ["Estate", "Estate", "Copper", "Copper", "Silver"];
+  const attack = g.play("Militia");
+  const first = promptValue(attack.next());
+  assert.equal(first?.seat, 1);
+  assert.equal(first?.title, "Discard 2 cards");
+  assert.ok(!first?.options.includes("Done"));
+  assert.equal(promptValue(attack.next("Estate"))?.title, "Discard 1 card");
+  assert.ok(attack.next("Estate").done);
+  assert.equal(defender.hand.length, 3);
+
+  g.current.hand = ["Copper"];
+  g.supply.Estate = g.supply.Curse = 0;
+  g.current.deck = [];
+  const poacher = g.play("Poacher");
+  assert.equal(promptValue(poacher.next())?.title, "Discard 1 card");
+});
 test("Masquerade collects choices before distributing cards", () => {
   const g = fixture();
   g.current.hand = ["Estate"];

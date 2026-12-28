@@ -4,6 +4,7 @@ import { io } from "socket.io-client";
 import {
   Swords,
   Undo2,
+  ArrowDownToLine,
   SearchCheck,
   Castle,
   DoorOpen,
@@ -612,8 +613,20 @@ function Board({
   const played = g.players[g.turn].played;
   const [confirm, askConfirm] = useState(false);
   const special = q && q.kind !== "buy" && q.kind !== "action";
+  const discarding = q?.kind === "discard" || q?.kind === "baron";
   const [zone, setZone] = useState("");
   const shelf = useRef<HTMLDivElement>(null);
+  const discardSource = discarding ? q.source : undefined;
+  useEffect(() => {
+    if (!discardSource || inspectMode) return;
+    // Keep the hand's horizontal position when every card is eligible.
+    const hand = motion.board.current?.querySelector(".hand");
+    const target = hand?.querySelector(".tile:not(.active)")
+      ? hand.querySelector(".tile.active")
+      : hand;
+    target?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [discardSource, inspectMode, motion.board]);
+
   function scrollCards(direction: number) {
     const row = shelf.current;
     if (!row) return;
@@ -669,20 +682,42 @@ function Board({
       />
     ));
   const decision = special && (
-    <div className="decision" role="group" aria-label={q.source}>
-      <div className="instruction">
-        <button onClick={() => look(q.source, "source")}>{q.source}</button>
-        <span>{q.title}</span>
-        {q.context && cards[q.context] && (
-          <button
-            className="context-preview"
-            onClick={() => look(q.context, "context")}
-          >
-            <img src={art(cards[q.context].art)} alt="" />
-            {q.context}
-          </button>
-        )}
-      </div>
+    <div
+      className={discarding ? "decision discard-prompt" : "decision"}
+      role="group"
+      aria-label={q.source}
+    >
+      {discarding ? (
+        <div className="discard-message">
+          <ArrowDownToLine aria-hidden="true" size={25} />
+          <div>
+            <strong role="status" aria-atomic="true">
+              {q.kind === "baron" ? "Discard an Estate?" : q.title}
+            </strong>
+            <button onClick={() => look(q.source, "source")}>{q.source}</button>
+            {" · "}
+            {q.kind === "baron"
+              ? "+4 coins"
+              : q.options.includes("Done")
+                ? "Optional"
+                : "Required"}
+          </div>
+        </div>
+      ) : (
+        <div className="instruction">
+          <button onClick={() => look(q.source, "source")}>{q.source}</button>
+          <span>{q.title}</span>
+          {q.context && cards[q.context] && (
+            <button
+              className="context-preview"
+              onClick={() => look(q.context, "context")}
+            >
+              <img src={art(cards[q.context].art)} alt="" />
+              {q.context}
+            </button>
+          )}
+        </div>
+      )}
       {choices.inline.length > 0 && (
         <div className="choices">
           {choices.inline.map((t) => (
@@ -792,6 +827,10 @@ function Board({
                   ? player.name + " is playing…"
                   : player.name + " is offline"}
               </button>
+            ) : discarding ? (
+              <strong className="discard-hint">
+                {inspectMode ? "Discard pending" : "Tap to discard"}
+              </strong>
             ) : special ? (
               <strong className="choose-zone">
                 {choices.inHand.size
@@ -872,6 +911,7 @@ function Board({
                 name={n}
                 discount={g.discount}
                 active={!inspectMode && choices.inHand.has(n)}
+                discard={discarding && !inspectMode && choices.inHand.has(n)}
                 onClick={(button) => selectCard(n, "hand", button)}
               />
             ))}
@@ -1201,8 +1241,10 @@ function App() {
             <p>
               You start with one action. Tap a highlighted Action in your hand
               to play it. Some cards let you draw, play more Actions or affect
-              other players. Tap highlighted cards to discard, trash or reveal
-              them. Use the magnifier to inspect a card safely.
+              other players. A blue banner tells you when to discard. Tap a card
+              marked <b>Discard</b> to send it to the discard pile. For optional
+              discards, tap <b>Done</b> when you’re finished. Use the magnifier
+              to inspect a card safely.
             </p>
             <h3>
               <Coins />2 · Buy

@@ -322,15 +322,17 @@ export class Game {
   ): Steps<number> {
     let n = 0;
     while (n < count && p.hand.length) {
+      const remaining = Math.min(count - n, p.hand.length);
+      const title =
+        kind === "trash"
+          ? "Trash a card (" + (n + 1) + " of " + count + ")"
+          : optional
+            ? "Discard any number"
+            : "Discard " + remaining + (remaining === 1 ? " card" : " cards");
       const c = yield* this.ask(
         p,
         kind,
-        (kind === "trash" ? "Trash" : "Discard") +
-          " a card (" +
-          (n + 1) +
-          " of " +
-          count +
-          ")",
+        title,
         [...p.hand, ...(optional ? ["Done"] : [])],
         source,
       );

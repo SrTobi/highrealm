@@ -78,7 +78,103 @@
   padding: 6px 12px;
   border: 1px solid #cfac705c;
 }
-.table[data-choice="discard"] .hand .tile.active,
+/* Discarding changes the instruction, the eligible cards, and the destination together. */
+.discard-hint {
+  font-size: 13px;
+  color: #8fe6ff;
+}
+.decision.discard-prompt {
+  flex-wrap: nowrap;
+  padding: 7px 12px;
+  background: linear-gradient(105deg, #09577b, #0b3153 80%);
+  border: 1px solid #65d8ff;
+  box-shadow:
+    inset 4px 0 #83e6ff,
+    0 0 16px #169ad627;
+}
+.discard-message {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: #c0efff;
+}
+.discard-message strong {
+  display: block;
+  font-size: 18px;
+  line-height: 1.25;
+  color: white;
+  margin-bottom: 2px;
+}
+.discard-message button {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.decision.discard-prompt .choices {
+  flex: none;
+}
+.discard-prompt .btn {
+  min-height: 40px;
+  color: #042740;
+  background: #a1eaff;
+  border-color: #d3f6ff;
+}
+.discard-prompt .btn:not(:disabled):hover {
+  color: #042740;
+  background: #d3f6ff;
+}
+.hand .tile:has(.discard-tag) {
+  box-shadow:
+    0 0 0 2px #76e0ff,
+    0 0 13px #2bbfff70;
+}
+.discard-tag {
+  pointer-events: none;
+  position: absolute;
+  top: 31%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  background: #072f4b;
+  color: #d6f9ff;
+  border: 1px solid #8ce8ff;
+  box-shadow: 0 2px 6px #0009;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.hand-strip:has(.discard-tag) [data-pile="discard"] {
+  outline: 2px solid #76e0ff;
+  outline-offset: 2px;
+  color: #8fe6ff;
+}
+@media (max-width: 670px) {
+  .decision.discard-prompt {
+    padding: 6px 9px;
+  }
+  .discard-message {
+    gap: 7px;
+    font-size: 12px;
+  }
+  .discard-message strong {
+    font-size: 16px;
+  }
+  .discard-prompt .btn {
+    padding-inline: 9px;
+  }
+  .discard-hint {
+    font-size: 12px;
+  }
+}
+@media (max-width: 365px) {
+  .discard-message > svg {
+    display: none;
+  }
+}
+
 .table[data-choice="pass"] .hand .tile.active {
   box-shadow:
     0 0 0 2px #84dafb,

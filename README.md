@@ -22,7 +22,7 @@ Tap a highlighted card in your hand to play it. Tap a highlighted supply pile to
 
 **Undo** reverses your last action (including its choices), Treasure play, skipped action phase or purchase. Purchases return automatically spent Treasures to your hand. You can step back repeatedly until a draw, reveal, attack or another player’s decision gives you new information. Tap **End turn** after your final purchase to commit it and draw your next hand. Bots finish automatically.
 
-Card effects appear above your hand. Tap the highlighted cards one at a time to discard, trash, reveal, pass or gain them. Each tap takes effect immediately. **Done** ends an optional sequence early.
+Card effects appear above your hand. A blue banner shows how many cards you still need to discard or marks the choice as optional. Tap a card labeled **Discard** to send it to the discard pile. For other effects, tap highlighted cards to trash, reveal, pass or gain them. Each tap takes effect immediately. **Done** ends an optional sequence early.
 
 After each AI turn, a nonblocking recap shows the cards played and bought. Use the arrows to review earlier AI turns. Close it with × or make your next move. **Log** keeps the last twelve AI turns for the current game.
 

@@ -1,6 +1,13 @@
 import { art } from "./assets.ts";
 import { useEffect, useRef, useState } from "react";
-import { Castle, Check, Crown, Shield, Skull } from "lucide-react";
+import {
+  ArrowDownToLine,
+  Castle,
+  Check,
+  Crown,
+  Shield,
+  Skull,
+} from "lucide-react";
 import { cards, veiledCourt, type Card } from "./cards.ts";
 import "@fontsource/lora/latin-500.css";
 import "@fontsource/lora/latin-700.css";
@@ -115,11 +122,13 @@ export function Tile({
   onClick,
   active = false,
   fromHand = false,
+  discard = false,
   ...face
 }: FaceProps & {
   onClick: (button: HTMLButtonElement) => void;
   active?: boolean;
   fromHand?: boolean;
+  discard?: boolean;
 }) {
   const [position, setPosition] = useState<{
     left: number;
@@ -153,7 +162,7 @@ export function Tile({
   }
   return (
     <button
-      aria-label={face.name}
+      aria-label={discard ? "Discard " + face.name : face.name}
       aria-description={
         fromHand ? "Buy using Treasures from your hand" : undefined
       }
@@ -175,6 +184,12 @@ export function Tile({
       ].join(" ")}
     >
       <CardFace {...face} />
+      {discard && (
+        <span className="discard-tag" aria-hidden="true">
+          <ArrowDownToLine size={14} />
+          Discard
+        </span>
+      )}
       {position && (
         <span aria-hidden="true" className="hover-card" style={position}>
           <CardFace {...face} />

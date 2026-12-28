@@ -200,12 +200,25 @@ try {
     await active.locator(".basics [aria-label=Copper].active").click();
   }
   await active.locator(".hand [aria-label=Cellar].active").first().click();
-  await active.locator('[data-choice="discard"] .decision').waitFor();
+  const banner = active.locator('[data-choice="discard"] .discard-prompt');
+  await banner.waitFor();
+  assert.match(await banner.innerText(), /Discard any number/);
+  assert.match(await banner.innerText(), /Optional/);
   assert.equal(await active.locator("dialog[open]").count(), 0);
-  await active.locator(".hand .tile.active").first().click();
+  const discards = active
+    .locator(".hand")
+    .getByRole("button", { name: /^Discard / });
+  assert.equal(await discards.count(), 4);
+  assert.equal(await active.locator(".discard-tag").count(), 4);
+  await active.getByLabel("Inspect cards").click();
+  assert.equal(await discards.count(), 0);
+  await active.getByLabel("Inspect cards").click();
+  await discards.first().click();
   await active.locator(".hand-title").getByText("Your hand · 3").waitFor();
+  assert.equal(await discards.count(), 3);
   await active.getByRole("button", { name: "Done", exact: true }).click();
   await active.locator(".hand-title").getByText("Your hand · 4").waitFor();
+  assert.equal(await active.locator(".discard-tag").count(), 0);
   assert.ok(await undo.isDisabled());
   assert.deepEqual(await active.evaluate(() => window.flights), []);
   await active.locator(".leave").click();
