@@ -435,7 +435,9 @@ export class Game {
         kind === "trash"
           ? "Trash a card (" + (n + 1) + " of " + count + ")"
           : optional
-            ? "Discard any number"
+            ? count === 1
+              ? "Discard 1 card?"
+              : "Discard any number"
             : "Discard " + remaining + (remaining === 1 ? " card" : " cards");
       const c = yield* this.ask(
         p,

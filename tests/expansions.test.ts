@@ -218,6 +218,7 @@ test("AI turns an Estate into two draws and trades Silver for Gold and tokens", 
     presets["Lantern Harbor"],
   );
   move(botMove(g), true);
+  assert.equal(g.prompt?.title, "Discard 1 card?");
   assert.equal(botMove(g), "Estate");
   const trade = deal(
     ["Gem Cutter", "Silver"],

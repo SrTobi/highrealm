@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
+import { cards } from "./cards.ts";
 import type { GameView } from "./game.ts";
 
-type Target = "play" | "discard";
+type Target = "play" | "discard" | { hand: string };
 type Shot = { face: HTMLElement; rect: DOMRect };
 type Pending = {
   revision: number;
@@ -113,23 +114,32 @@ export function useCardMotion(g: GameView, seat: number) {
       target =
         command === "End turn" ? undefined : fromHand ? "play" : "discard";
     else if (q.kind === "action" || q.kind === "double") target = "play";
-    else if (
-      q.kind === "discard" ||
-      q.kind === "baron" ||
-      (q.kind === "gain" && !["Artisan", "Mine", "Replace"].includes(q.source))
-    )
-      target = "discard";
+    else if (q.kind === "discard" || q.kind === "baron") target = "discard";
+    else if (q.kind === "gain") {
+      if (
+        q.source === "Artisan" ||
+        q.source === "Mine" ||
+        (q.source === "Hidden Cove" && cards[command]?.next)
+      )
+        target = { hand: command };
+      else if (q.source !== "Replace") target = "discard";
+    }
     const hand = purchasing
       ? Array.from(el.querySelectorAll(".hand .tile"), capture).filter(
           (s) => !!s,
         )
       : [];
+    const player = g.players[seat];
+    const top = player.played.at(-1);
     pending.current = {
       revision: g.revision,
-      turns: g.players[seat].turns,
-      played: g.players[seat].played.length,
+      turns: player.turns,
+      played: player.played.length,
       hand,
-      stack: capture(el.querySelector('[data-pile="play"]')),
+      stack:
+        top && player.pending.includes(top)
+          ? undefined
+          : capture(el.querySelector('[data-pile="play"]')),
       source: button && capture(button),
       target,
     };
@@ -147,8 +157,17 @@ export function useCardMotion(g: GameView, seat: number) {
       return;
     const play = el.querySelector<HTMLElement>('[data-pile="play"]')!;
     const discard = el.querySelector<HTMLElement>('[data-pile="discard"]')!;
-    if (s.source && s.target)
-      fly(s.source, s.target === "play" ? play : discard, flights, 0);
+    if (s.source && s.target) {
+      const target =
+        typeof s.target === "object"
+          ? el.querySelector<HTMLElement>(
+              '.hand [aria-label="' + CSS.escape(s.target.hand) + '"] > .face',
+            )
+          : s.target === "play"
+            ? play
+            : discard;
+      if (target) fly(s.source, target, flights, 0);
+    }
     if (g.players[seat].turns > s.turns) {
       const delay = s.source ? 330 : 0;
       const bounds = el.querySelector(".hand")!.getBoundingClientRect();
