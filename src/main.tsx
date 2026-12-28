@@ -27,20 +27,25 @@ import {
   Search,
   VolumeX,
   ScrollText,
+  Anchor,
+  Sun,
   Layers,
   Shield,
   Users,
 } from "lucide-react";
 import {
-  base,
   basic,
+  basicSupply,
+  royalSupply,
+  cardSet,
+  sets,
   cards,
-  veiledCourt,
   kingdom,
   presets,
   shuffle,
   sorted,
 } from "./cards.ts";
+import { describe } from "./expansions.ts";
 import type { GameView } from "./game.ts";
 import "@fontsource/cinzel/latin-600.css";
 import "@fontsource/cinzel/latin-700.css";
@@ -49,7 +54,7 @@ import "@fontsource/inter/latin-600.css";
 
 import "./style.css";
 import { CardFace, Tile } from "./CardFace.tsx";
-import { boardChoices, handForDisplay } from "./turns.ts";
+import { boardChoices, groupCards, handForDisplay } from "./turns.ts";
 import {
   TurnPopup,
   RecapContent,
@@ -235,13 +240,7 @@ function Modal({
     >
       <div className="inside">
         <div className="modal-title">
-          <h2>
-            {card
-              ? veiledCourt.includes(title)
-                ? "Veiled Court"
-                : "Highrealm"
-              : title}
-          </h2>
+          <h2>{card ? cardSet(title) : title}</h2>
           <button className="icon" aria-label="Close" onClick={close}>
             <X />
           </button>
@@ -262,16 +261,13 @@ function Catalog({
 }) {
   const [query, filter] = useState(""),
     [pack, setPack] = useState("All cards");
-  const list =
-    pack === "Veiled Court"
-      ? veiledCourt
-      : pack === "Highrealm"
-        ? base
-        : kingdom;
-  const results = [
-    ...(selection || pack === "Veiled Court" ? [] : basic),
-    ...sorted(list),
-  ].filter((n) =>
+  const list = sets[pack] ?? kingdom;
+  const supply = selection
+    ? []
+    : [...basic, ...royalSupply].filter(
+        (n) => pack === "All cards" || cardSet(n) === pack,
+      );
+  const results = [...supply, ...sorted(list)].filter((n) =>
     [n, ...cards[n].types]
       .join(" ")
       .toLowerCase()
@@ -292,7 +288,7 @@ function Catalog({
           value={pack}
           onChange={(e) => setPack(e.target.value)}
         >
-          {["All cards", "Highrealm", "Veiled Court"].map((t) => (
+          {["All cards", ...Object.keys(sets)].map((t) => (
             <option key={t}>{t}</option>
           ))}
         </select>
@@ -310,6 +306,12 @@ function Catalog({
       {!results.length && <p>No cards match your search.</p>}
     </>
   );
+}
+function presetGroup(list: string[]) {
+  const packs = new Set(list.map(cardSet));
+  if (packs.has("Tides of Fortune") && packs.has("Golden Age"))
+    return "Mixed expansions";
+  return [...Object.keys(sets)].reverse().find((s) => packs.has(s));
 }
 function Setup({
   page,
@@ -333,22 +335,18 @@ function Setup({
     ) ?? "Custom",
   );
   const solo = page === "solo";
+  const [mix, setMix] = useState(Object.keys(sets));
+  function randomize(packs: string[]) {
+    setPick(shuffle(packs.flatMap((s) => sets[s])).slice(0, 10));
+  }
   function change(v: string) {
     setLabel(v);
     if (v === "Custom") {
       setCustom(true);
       return;
     }
-    setPick(
-      presets[v] ??
-        shuffle([
-          ...(v === "Random Highrealm"
-            ? base
-            : v === "Random Veiled Court"
-              ? veiledCourt
-              : kingdom),
-        ]).slice(0, 10),
-    );
+    if (presets[v]) setPick(presets[v]);
+    else randomize(v === "Random mix" ? mix : [v.slice(7)]);
   }
   if (custom)
     return (
@@ -414,23 +412,17 @@ function Setup({
             value={label}
             onChange={(e) => change(e.target.value)}
           >
-            <optgroup label="Highrealm">
-              {Object.keys(presets)
-                .slice(0, 6)
-                .map((k) => (
-                  <option key={k}>{k}</option>
-                ))}
-            </optgroup>
-            <optgroup label="With Veiled Court">
-              {Object.keys(presets)
-                .slice(6)
-                .map((k) => (
-                  <option key={k}>{k}</option>
-                ))}
-            </optgroup>
+            {[...Object.keys(sets), "Mixed expansions"].map((s) => (
+              <optgroup label={s} key={s}>
+                {Object.keys(presets)
+                  .filter((k) => presetGroup(presets[k]) === s)
+                  .map((k) => (
+                    <option key={k}>{k}</option>
+                  ))}
+              </optgroup>
+            ))}
             {[
-              "Random Highrealm",
-              "Random Veiled Court",
+              ...Object.keys(sets).map((s) => "Random " + s),
               "Random mix",
               "Custom",
             ].map((k) => (
@@ -447,6 +439,43 @@ function Setup({
             <Dices size={19} />
           </button>
         </div>
+      </div>
+      {label === "Random mix" && (
+        <div role="group" aria-label="Sets to shuffle" className="set-picker">
+          {Object.keys(sets).map((s) => {
+            const selected = mix.includes(s);
+            return (
+              <button
+                key={s}
+                data-set={s}
+                aria-pressed={selected}
+                disabled={selected && mix.length === 1}
+                onClick={() => {
+                  const packs = selected
+                    ? mix.filter((n) => n !== s)
+                    : [...mix, s];
+                  setMix(packs);
+                  randomize(packs);
+                }}
+              >
+                {selected && <Check size={14} />}
+                {s}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <div className="set-notes">
+        {pick.some((n) => cards[n].next) && (
+          <span>
+            <Anchor size={15} /> Durations resolve next turn
+          </span>
+        )}
+        {pick.some((n) => cardSet(n) === "Golden Age") && (
+          <span>
+            <Sun size={15} /> Adds Diamond, Sunspire and VP tokens
+          </span>
+        )}
       </div>
       <div className="shelf">
         {sorted(pick).map((n) => (
@@ -475,6 +504,55 @@ function Setup({
     </Modal>
   );
 }
+function PlayerBenefits({ player }: { player: GameView["players"][number] }) {
+  return (
+    <>
+      {!!player.tokens && (
+        <span className="token-total">
+          <Sun size={14} />
+          {player.tokens} VP token{player.tokens === 1 ? "" : "s"}
+        </span>
+      )}
+      <Pending names={player.pending} />
+    </>
+  );
+}
+function Pending({
+  names,
+  inspect,
+}: {
+  names: string[];
+  inspect?: (n: string) => void;
+}) {
+  if (!names?.length) return null;
+  return (
+    <div className="voyages" aria-label="Next turn">
+      <strong>
+        <Anchor size={15} />
+        Next turn
+      </strong>
+      {groupCards(names).map(([name, n]) => {
+        const content = (
+          <>
+            <CardThumb name={name} />
+            <span>
+              {name}
+              {n > 1 && " ×" + n}
+              <small>{describe(cards[name].next!, n).join(" · ")}</small>
+            </span>
+          </>
+        );
+        return inspect ? (
+          <button key={name} onClick={() => inspect(name)}>
+            {content}
+          </button>
+        ) : (
+          <span key={name}>{content}</span>
+        );
+      })}
+    </div>
+  );
+}
 function Players({ room: r }: { room: Room }) {
   return (
     <div className="players">
@@ -500,6 +578,7 @@ function Players({ room: r }: { room: Room }) {
                   </button>
                 )}
             </div>
+            {!!r.game && <PlayerBenefits player={r.game.players[i]} />}
             {discards && discards.length > 0 && (
               <section className="recent-discards">
                 <strong>Recent discards</strong>
@@ -815,7 +894,11 @@ function Board({
           </div>
           <div className="bank">
             <div className="divider">Basic supply</div>
-            <div className="basics">{tiles(basic)}</div>
+            <div
+              className={g.supply.Sunspire != null ? "basics royal" : "basics"}
+            >
+              {tiles(basicSupply(r.set))}
+            </div>
           </div>
         </div>
         <div className="toolbar">
@@ -946,8 +1029,18 @@ function Board({
           <strong>Your hand · {g.hand.length}</strong>
           <span>
             Deck {me.deck} &nbsp; <b>{me.vp} VP</b>
+            {!!me.tokens && (
+              <span className="token-total" title="VP tokens included in score">
+                <Sun size={14} />
+                {me.tokens} tokens
+              </span>
+            )}
           </span>
         </div>
+        <Pending
+          names={me.pending}
+          inspect={(name) => look(name, "duration")}
+        />
         <div className="hand-strip">
           <div className="hand" ref={handSize.ref}>
             <span className="hand-size" aria-hidden="true" />
@@ -1044,6 +1137,12 @@ function Board({
               <small>
                 {s.bot ? "AI · " : s.online ? "" : "Offline · "}
                 {g.players[i].hand} in hand
+                {!!g.players[i].tokens && (
+                  <span className="token-total">
+                    <Sun size={13} />
+                    {g.players[i].tokens}
+                  </span>
+                )}
               </small>
             </span>
           </button>
@@ -1093,6 +1192,12 @@ function Board({
                 {r.players[i].name} · {s.vp} VP · {s.turns}{" "}
                 {s.turns === 1 ? "turn" : "turns"}
               </summary>
+              {!!s.tokens && (
+                <small className="token-total">
+                  <Sun size={14} />
+                  {s.tokens} VP from tokens included
+                </small>
+              )}
               {s.collection && <CardCollection names={s.collection} />}
             </details>
           ))}
@@ -1357,8 +1462,29 @@ function App() {
               Winning
             </h3>
             <p>
-              The game ends after a turn when Provinces or any three piles run
-              out. Most VP wins. Ties favor fewer turns, then a shared victory.
+              The game ends after a turn when Provinces, Sunspires (if present),
+              or any three piles run out. Most VP wins. Ties favor fewer turns,
+              then a shared victory.
+            </p>
+            <h3>
+              <Anchor />
+              Tides of Fortune
+            </h3>
+            <p>
+              Duration cards stay in play. Their next-turn effects happen
+              automatically before your first Action, then the cards leave play
+              at cleanup. Tap a card in the Next turn row to read it. A doubled
+              Duration gives both benefits twice.
+            </p>
+            <h3>
+              <Sun />
+              Golden Age
+            </h3>
+            <p>
+              Any Golden Age Kingdom card adds two basic piles. A Diamond costs
+              9 and pays 5 coins. A Sunspire costs 12 and scores 10 VP. Each
+              permanent VP token adds one point to your total without taking up
+              space in your deck.
             </p>
           </div>
         </Modal>

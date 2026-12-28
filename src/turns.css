@@ -553,3 +553,108 @@
     width: 16px;
   }
 }
+
+.set-picker,
+.set-notes,
+.voyages {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.set-picker,
+.set-notes:not(:empty) {
+  margin-bottom: 12px;
+}
+.set-picker button,
+.set-notes span,
+.token-total,
+.voyages strong,
+.voyages > button,
+.voyages > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.set-picker button {
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #071627;
+  font-size: 13px;
+  color: var(--sub);
+}
+.set-picker button[aria-pressed="true"] {
+  background: #263953;
+  border-color: #97b9e8;
+  color: white;
+}
+.set-picker [data-set="Tides of Fortune"][aria-pressed="true"] {
+  background: #114244;
+  border-color: #65daca;
+  color: #ccfff5;
+}
+.set-picker [data-set="Golden Age"][aria-pressed="true"] {
+  background: #49381e;
+  border-color: var(--gold);
+  color: #ffe8b1;
+}
+.set-picker button:disabled {
+  opacity: 1;
+}
+.set-notes span {
+  color: var(--gold);
+  font-size: 13px;
+  margin-right: 10px;
+}
+.set-notes span:has(.lucide-anchor) {
+  color: #95e4d9;
+}
+.token-total {
+  font-size: 12px;
+  color: var(--gold);
+  gap: 3px;
+  margin-left: 6px;
+}
+.voyages {
+  margin: 5px 0 8px;
+  padding: 6px 8px;
+  background: #0b373e;
+  border: 1px solid #337176;
+  border-radius: 10px;
+  font-size: 12px;
+}
+.voyages strong {
+  color: #8fe5da;
+  margin-right: 4px;
+}
+.voyages > button,
+.voyages > span {
+  background: #07232caa;
+  border-radius: 6px;
+  padding: 4px 8px 4px 4px;
+  text-align: left;
+}
+.voyages small {
+  display: block;
+  color: #9be0d9;
+  font-size: 11px;
+}
+.voyages .card-thumb {
+  width: 30px;
+  height: 30px;
+}
+@media (max-width: 480px) {
+  .set-picker {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .set-picker button {
+    font-size: 12px;
+    padding: 9px 5px;
+    justify-content: center;
+  }
+  .hand-title .token-total {
+    font-size: 11px;
+  }
+}

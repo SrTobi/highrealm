@@ -9,7 +9,7 @@ export type Benefits = {
   tokens?: number;
 };
 
-export function describe(b: Benefits) {
+export function describe(b: Benefits, count = 1) {
   const lines: string[] = [];
   for (const [label, n] of [
     ["Card", b.draw],
@@ -18,9 +18,10 @@ export function describe(b: Benefits) {
     ["Coin", b.coins],
     ["VP token", b.tokens],
   ] as const) {
-    if (n) lines.push("+" + n + " " + label + (n === 1 ? "" : "s"));
+    if (n)
+      lines.push("+" + n * count + " " + label + (n * count === 1 ? "" : "s"));
   }
-  if (b.discount) lines.push("−" + b.discount + " per card");
+  if (b.discount) lines.push("−" + b.discount * count + " per card");
   return lines;
 }
 

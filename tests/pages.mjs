@@ -30,16 +30,22 @@ try {
     await p.locator(".home").waitFor();
     assert.equal(await p.getByText("Join Room").count(), 0);
     await p.getByText("Card Library", { exact: true }).click();
-    assert.equal(await p.locator("dialog .tile").count(), 59);
+    assert.equal(await p.locator("dialog .tile").count(), 109);
     await p
       .locator("dialog img")
       .evaluateAll((images) => Promise.all(images.map((img) => img.decode())));
     await p.keyboard.press("Escape");
     await p.getByText("Play vs AI", { exact: true }).click();
+    await p
+      .getByLabel("Kingdom", { exact: true })
+      .selectOption("The Silk Route");
     await p.locator("dialog .primary").click();
     await p.locator('[data-choice="buy"]').waitFor();
     if (await p.locator(".recap-popup").count())
       await p.getByLabel("Dismiss AI recap").click();
+    assert.equal(await p.locator(".basics .tile").count(), 9);
+    assert.equal(await p.locator(".basics [aria-label=Sunspire]").count(), 1);
+    assert.equal(await p.locator(".kingdom .Duration").count(), 4);
     await p.locator(".hand [aria-label=Copper].active").first().click();
     const undo = p.getByRole("button", { name: "Undo", exact: true });
     assert.ok(await undo.isEnabled());

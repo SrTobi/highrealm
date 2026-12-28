@@ -1,6 +1,8 @@
 import { art } from "./assets.ts";
 import { useEffect, useRef, useState } from "react";
 import {
+  Anchor,
+  Sun,
   ArrowDownToLine,
   Castle,
   Check,
@@ -8,7 +10,7 @@ import {
   Shield,
   Skull,
 } from "lucide-react";
-import { cards, veiledCourt, type Card } from "./cards.ts";
+import { basic, cards, cardSet, type Card } from "./cards.ts";
 import "@fontsource/lora/latin-500.css";
 import "@fontsource/lora/latin-700.css";
 import "./cards.css";
@@ -16,7 +18,10 @@ import "./cards.css";
 export function Rules({ card: c }: { card: Card }) {
   const value = c.types.includes("Treasure");
   const score = c.vp !== 0;
-  const prose = (!value && !score) || c.types.includes("Action") ? c.text : "";
+  const prose =
+    (!score && !basic.includes(c.name)) || c.types.includes("Action")
+      ? c.text
+      : "";
   return (
     <span className="card-rules">
       {c.bonuses.map((b) => (
@@ -63,9 +68,20 @@ const portraits = new Set([
 ]);
 export function CardFace({ name, discount = 0, count, marked }: FaceProps) {
   const c = cards[name];
-  const expansion = veiledCourt.includes(name);
-  const SetIcon = expansion ? Crown : Castle;
-  const density = c.text.length + c.bonuses.length * 18 + (c.vp ? 16 : 0);
+  const expansion = cardSet(name);
+  const SetIcon =
+    expansion === "Tides of Fortune"
+      ? Anchor
+      : expansion === "Golden Age"
+        ? Sun
+        : expansion === "Veiled Court"
+          ? Crown
+          : Castle;
+  const density =
+    c.text.length +
+    c.bonuses.length * 18 +
+    (c.vp ? 16 : 0) +
+    (c.types.includes("Treasure") ? 28 : 0);
   const size =
     density > 124
       ? "dense"
@@ -76,6 +92,7 @@ export function CardFace({ name, discount = 0, count, marked }: FaceProps) {
           : "short";
   return (
     <span
+      data-set={expansion}
       className={["face", size, ...c.types, c.text ? "" : "stats-only"].join(
         " ",
       )}
@@ -108,10 +125,7 @@ export function CardFace({ name, discount = 0, count, marked }: FaceProps) {
             {Math.max(0, c.cost - discount)}
           </span>
           <span>{c.types.join(" · ")}</span>
-          <SetIcon
-            className="set-icon"
-            aria-label={expansion ? "Veiled Court" : "Highrealm"}
-          />
+          <SetIcon className="set-icon" aria-label={expansion} />
         </span>
       </span>
     </span>

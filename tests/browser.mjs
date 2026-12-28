@@ -18,7 +18,7 @@ try {
     assert.equal(await p.title(), "Highrealm");
     assert.equal(await p.locator("h1").textContent(), "Highrealm");
     await p.getByText("Card Library", { exact: true }).click();
-    assert.equal(await p.locator("dialog .tile").count(), 59);
+    assert.equal(await p.locator("dialog .tile").count(), 109);
     await p.evaluate(() => document.fonts.ready);
     const overflow = await p.locator(".catalog .tile").evaluateAll((tiles) =>
       tiles
@@ -38,6 +38,13 @@ try {
     );
     assert.deepEqual(overflow, []);
     const set = p.getByLabel("Card set", { exact: true });
+    for (const name of ["Tides of Fortune", "Golden Age"]) {
+      await set.selectOption(name);
+      assert.equal(await p.locator(".catalog .tile").count(), 25);
+      await p.locator(".catalog .tile").first().click();
+      assert.equal(await p.locator("dialog.inspection h2").textContent(), name);
+      await p.keyboard.press("Escape");
+    }
     await set.selectOption("Veiled Court");
     assert.equal(await p.locator(".catalog .tile").count(), 26);
     await p.locator('.catalog [aria-label="Baron"]').click();
@@ -73,6 +80,19 @@ try {
     await p.getByText("Save profile").click();
   }
   await host.getByText("Create Room", { exact: true }).click();
+  const menu = host.getByLabel("Kingdom", { exact: true });
+  await menu.selectOption("Random mix");
+  for (const name of ["Highrealm", "Veiled Court", "Golden Age"])
+    await host.getByRole("button", { name, exact: true }).click();
+  assert.equal(
+    await host.locator('.shelf [data-set="Tides of Fortune"]').count(),
+    10,
+  );
+  await menu.selectOption("Random Golden Age");
+  assert.equal(
+    await host.locator('.shelf [data-set="Golden Age"]').count(),
+    10,
+  );
   await host
     .getByLabel("Kingdom", { exact: true })
     .selectOption("Guild Quarter");

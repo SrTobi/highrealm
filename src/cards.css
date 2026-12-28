@@ -712,3 +712,74 @@
 .table {
   margin-bottom: 0;
 }
+
+.face[data-set="Tides of Fortune"].Action {
+  --tint: #83c8c0;
+  --light: #e8fff8;
+  --shade: #3a918d;
+}
+.face[data-set="Tides of Fortune"].Duration {
+  --tint: #4fc5bd;
+  --light: #cffff4;
+  --shade: #15818d;
+}
+.face[data-set="Golden Age"].Action {
+  --tint: #e7ad62;
+  --light: #fff1b1;
+  --shade: #bd6628;
+}
+.face[data-set="Tides of Fortune"] .set-icon {
+  color: #004657;
+  opacity: 1;
+}
+.face[data-set="Golden Age"] .set-icon {
+  color: #812907;
+  opacity: 1;
+}
+.face.Duration .card-foot {
+  font-size: 5.45cqw;
+  letter-spacing: -0.03em;
+}
+.face.Duration .rule-line {
+  color: #085a56;
+  padding-top: 1.6cqw;
+  border-top: 0.45cqw solid #25807988;
+}
+.face.Treasure .rule-line + .treasure-value {
+  font-size: 9cqw;
+  margin-top: 1cqw;
+}
+.basics.royal {
+  grid-template-rows: repeat(9, 1fr);
+  gap: 5px;
+}
+@media (min-width: 671px) {
+  .basics.royal .tile {
+    min-height: 0;
+  }
+  .basics.royal .tile > .face .frame {
+    grid-template-columns: 32% 68%;
+  }
+  .basics.royal .tile > .face :is(.card-name, .treasure-value, .vp-value) {
+    font-size: 8.7cqw;
+  }
+  .basics.royal .tile > .face .pile-count {
+    width: 14cqw;
+    min-width: 14px;
+    font-size: max(8cqw, 9px);
+  }
+}
+@media (max-width: 670px) {
+  .basics.royal {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(3, 1fr);
+  }
+  .basics.royal .tile {
+    width: 100%;
+    height: 44px;
+  }
+  .basics.royal .tile > .face :is(.card-name, .treasure-value, .vp-value) {
+    font-size: clamp(9px, 9cqw, 14px);
+  }
+}

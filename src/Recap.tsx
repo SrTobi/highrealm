@@ -1,6 +1,7 @@
 import { art } from "./assets.ts";
 import { X, ChevronRight, ChevronLeft, Coins } from "lucide-react";
 import { useState } from "react";
+import { describe } from "./expansions.ts";
 import { cards } from "./cards.ts";
 import { coinTotals, groupCards, type Recap } from "./turns.ts";
 
@@ -57,6 +58,7 @@ function DiscardRow({ label, names }: { label: string; names: string[] }) {
 }
 
 export function RecapContent({ recap }: { recap: Recap }) {
+  const arrivals = new Map(groupCards(recap.arrivals ?? []));
   const totals = recap.income && coinTotals(recap);
   return (
     <div className="turn-receipt">
@@ -73,14 +75,36 @@ export function RecapContent({ recap }: { recap: Recap }) {
           ))}
         </dl>
       )}
+      {!!recap.tokens && (
+        <strong className="token-total">+{recap.tokens} VP from tokens</strong>
+      )}
+      {arrivals.size > 0 && (
+        <div className="recap-row">
+          <strong>From last turn</strong>
+          {[...arrivals].map(([name, n]) => (
+            <div key={name} className="recap-item">
+              <CardThumb name={name} />
+              <span>
+                {name}
+                {n > 1 && " ×" + n}
+                <small>{describe(cards[name].next!, n).join(" · ")}</small>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="recap-row">
         <strong>Played</strong>
         {groupCards(recap.played).map(([name, count]) => {
-          const income = recap.income?.[name];
+          const income =
+            (recap.income?.[name] ?? 0) -
+            (arrivals.get(name) ?? 0) * (cards[name].next?.coins ?? 0);
           const reason =
-            name === "Bridge"
+            name === "Bridge" || cards[name].discount
               ? "−" + count + " per card"
-              : income && reasons[name];
+              : cards[name].next
+                ? "Returns next turn"
+                : income > 0 && reasons[name];
           return (
             <div className="recap-item" key={name}>
               <CardThumb name={name} />
@@ -89,7 +113,7 @@ export function RecapContent({ recap }: { recap: Recap }) {
                 {count > 1 && <b> ×{count}</b>}
                 {reason && <small>{reason}</small>}
               </span>
-              {income != null && <b className="earned">+{income}</b>}
+              {income > 0 && <b className="earned">+{income}</b>}
             </div>
           );
         })}
