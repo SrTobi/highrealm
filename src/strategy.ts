@@ -1,3 +1,4 @@
+import { keepsAction } from "./valuation.ts";
 import { cards, is } from "./cards.ts";
 
 export const personalities = {
@@ -31,6 +32,7 @@ export const ranges = {
   endgame: [2.5, 5.4],
   minimum: [3, 10],
   scoring: [3, 9],
+  synergy: [0.65, 1.35],
 } as const;
 export type Weights = Record<keyof typeof ranges, number> & {
   openingTurns: number;
@@ -53,6 +55,7 @@ export const initial: Weights = {
   endgame: 3,
   minimum: 3,
   scoring: 3.1,
+  synergy: 1,
   openingTurns: 10,
 };
 
@@ -120,7 +123,8 @@ export function preference(
   explore = false,
 ) {
   const c = cards[name];
-  const draw = Math.min(1, c.draw / 2);
+  const draw =
+    name === "Library" || name === "Nobles" ? 1 : Math.min(1, c.draw / 2);
   const village = c.actions >= 2;
   const attack = is(name, "Attack");
   const points =
@@ -168,7 +172,7 @@ export function preference(
     (trim ? w.thinning : 0) +
     (c.next ? w.duration : 0) +
     (points ? w.points : 0) +
-    (action && !c.actions && d.excessActions > 0 ? w.terminal : 0) +
+    (action && !keepsAction(name) && d.excessActions > 0 ? w.terminal : 0) +
     (action ? Math.min(d.copies, 3) * w.duplicate : 0);
   return bias * (d.late && !points ? 0.4 : 1);
 }

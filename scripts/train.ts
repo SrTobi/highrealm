@@ -1,3 +1,9 @@
+import {
+  Worker,
+  isMainThread,
+  parentPort,
+  workerData,
+} from "node:worker_threads";
 import { writeFile } from "node:fs/promises";
 import { format } from "prettier";
 import { botMove } from "../src/bot.ts";
@@ -90,8 +96,22 @@ function rank(candidates: Policy[], trials: Trial[]) {
     .sort((a, b) => b.fitness - a.fitness)
     .map((e) => e.policy);
 }
+// Score each personality independently. Breeding and all generation of
+// deals stay on the main thread in a fixed order, regardless of worker timing.
+function tournament(candidates: Policy[], trials: Trial[]): Promise<Policy[]> {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL(import.meta.url), {
+      workerData: { candidates, trials },
+    });
+    worker.once("error", reject);
+    worker.once("message", resolve);
+    worker.once("exit", (code) => {
+      if (code !== 0) reject(Error("Training worker exited with code " + code));
+    });
+  });
+}
 const config = {
-  seed: 1832792,
+  seed: 824918,
   population: 14,
   generations: 6,
   elite: 4,
@@ -156,8 +176,11 @@ async function train() {
   let leaders = populations.map((p) => p.candidates[0]);
   for (let gen = 0; gen < config.generations; gen++) {
     const schedule = trials(config.pairs, leaders);
-    leaders = populations.map((p) => {
-      const elite = rank(p.candidates, schedule).slice(0, config.elite);
+    const ranked = await Promise.all(
+      populations.map((p) => tournament(p.candidates, schedule)),
+    );
+    leaders = populations.map((p, i) => {
+      const elite = ranked[i].slice(0, config.elite);
       p.finalists.push(elite[0]);
       p.candidates = p.candidates.map(
         (_, i) =>
@@ -176,18 +199,24 @@ async function train() {
     console.log("Finished generation", gen + 1, "of", config.generations);
   }
   const selection = trials(config.selectionPairs, leaders);
-  const winners = populations.map((p) => rank(p.finalists, selection)[0]);
+  const winners = await Promise.all(
+    populations.map(async (p) => (await tournament(p.finalists, selection))[0]),
+  );
   console.log("Comparing exploration periods against the reference bot.");
   const calibration = trials(config.calibrationPairs);
-  const champions = winners.map(
-    (p) =>
-      rank(
-        config.openingTurns.map((openingTurns) => ({
-          style: p.style,
-          weights: { ...p.weights, openingTurns },
-        })),
-        calibration,
-      )[0],
+  const champions = await Promise.all(
+    winners.map(
+      async (p) =>
+        (
+          await tournament(
+            config.openingTurns.map((openingTurns) => ({
+              style: p.style,
+              weights: { ...p.weights, openingTurns },
+            })),
+            calibration,
+          )
+        )[0],
+    ),
   );
   const weights = Object.fromEntries(
     champions.map((p) => [p.style, p.weights]),
@@ -197,7 +226,7 @@ async function train() {
   const results: Partial<Record<Personality, Record<string, Result>>> = {};
   for (const p of champions) {
     results[p.style] = {
-      previous: compete(p, test),
+      deterministic: compete(p, test),
       untrained: compete(
         p,
         test.map((t) => ({
@@ -231,4 +260,6 @@ async function train() {
   );
   console.log("Completed", games);
 }
-if (import.meta.main) await train();
+if (!isMainThread && workerData?.candidates)
+  parentPort!.postMessage(rank(workerData.candidates, workerData.trials));
+else if (import.meta.main) await train();
