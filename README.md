@@ -42,14 +42,14 @@ Games live in server memory. Restarting the process clears them. A reload or tem
 
 ## GitHub Pages
 
-The [Pages workflow](.github/workflows/pages.yml) runs manually. It installs the locked dependencies, runs the tests, builds the client and publishes only `dist-pages/`. The app uses relative URLs, so it can run at either the domain root or a project path such as `https://OWNER.github.io/REPO/`.
+The [Pages workflow](.github/workflows/pages.yml) runs automatically on every push to `main` and also supports manual deployments. It installs the locked dependencies, runs the tests, builds the client and publishes only `dist-pages/`. The app uses relative URLs, so it can run at either the domain root or a project path such as `https://OWNER.github.io/REPO/`.
 
 **Before publishing**, check that you have permission to share the game and its name. [GitHub Pages sites can be publicly accessible even for private repositories](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
 
 1. Include the workflow on the repository’s default branch.
 2. In **Settings → Pages → Build and deployment**, set **Source** to **GitHub Actions**.
 3. Choose a hosting option below. The default needs no configuration.
-4. Open **Actions → Deploy to GitHub Pages → Run workflow** and select the branch to deploy. The completed deployment links to the site. Run it again to publish changes.
+4. Push to `main` to deploy. To deploy manually, open **Actions → Deploy to GitHub Pages → Run workflow** and select the branch. The completed deployment links to the site.
 
 ### Solo play on Pages
 
