@@ -80,7 +80,7 @@ try {
         );
       }
     };
-    assert.equal(await p.getByRole("tab").count(), 3);
+    assert.equal(await p.getByRole("tab").count(), 4);
     assert.equal(await p.locator(".standing").count(), 4);
     assert.ok(await p.locator(".honors strong").count());
     await check("scores");
@@ -93,6 +93,100 @@ try {
     await check("detail");
     await p.getByLabel("Rank cards by").selectOption("Efficiency");
     await p.getByLabel("View player").selectOption("2");
+    await p.getByRole("tab", { name: "Progress" }).click();
+    const plot = p.locator(".progress-plot");
+    const player = p.getByLabel("Chart player");
+    const metric = p.getByLabel("Chart metric");
+    const legend = p.locator(".line-legend b");
+    const finished = g.view(0);
+    const last = finished.rounds.length - 1;
+    assert.deepEqual(
+      await legend.allTextContents(),
+      finished.players.map((q) => String(q.vp)),
+    );
+    await check("progress");
+    const jump = async (label, expected) => {
+      const trigger = p.getByRole("button", { name: label });
+      await trigger.click();
+      assert.equal(
+        await p.locator(".round-readout strong").innerText(),
+        "Round " + expected + " of " + last,
+      );
+    };
+    const changes = finished.rounds.map((snap, i) =>
+      i
+        ? Math.max(...snap.map((v, j) => v.vp - finished.rounds[i - 1][j].vp))
+        : 0,
+    );
+    await jump(/Biggest VP gain/, changes.indexOf(Math.max(...changes)));
+    await jump(
+      /First Province buy/,
+      finished.rounds.findIndex((_, i) =>
+        finished.reports.some((r) =>
+          r.turns[i - 1]?.bought.includes("Province"),
+        ),
+      ),
+    );
+    const peak = p.getByRole("button", { name: /Peak buying power/ });
+    await peak.click();
+    assert.equal(await metric.inputValue(), "0");
+    assert.equal(
+      await p.locator(".progress-groups [aria-pressed=true]").innerText(),
+      "Buying",
+    );
+    assert.equal(
+      Math.max(...(await legend.allTextContents()).map(Number)),
+      Math.max(...finished.reports.flatMap((r) => r.turns.map((t) => t.power))),
+    );
+    await p.getByLabel("Final round").click();
+    const button = (name) => p.getByRole("button", { name, exact: true });
+    await button("Buying").click();
+    assert.deepEqual(
+      await legend.allTextContents(),
+      finished.reports.map((r) => String(r.turns[last - 1]?.power ?? "—")),
+    );
+    await button("Previous round").click();
+    assert.match(
+      await p.locator(".round-readout").innerText(),
+      new RegExp("Round " + (last - 1) + " of " + last),
+    );
+    await player.selectOption("0");
+    await check("buying");
+    await button("Deck").click();
+    assert.equal(await legend.count(), 5);
+    const pos = { position: { x: 34, y: 52 } };
+    if (width < 500) await plot.tap(pos);
+    else await plot.click(pos);
+    assert.deepEqual(await legend.allTextContents(), [
+      "10",
+      "0",
+      "7",
+      "3",
+      "0",
+    ]);
+    await button("Next round").click();
+    assert.equal(
+      await legend.first().textContent(),
+      String(finished.rounds[1][0].deck),
+    );
+    await p.locator(".line-legend button").first().click();
+    assert.equal(await plot.locator("polyline").count(), 4);
+    await button("Final round").click();
+    await check("deck");
+    await player.selectOption("-1");
+    await metric.selectOption({ label: "Actions in deck" });
+    assert.deepEqual(
+      await legend.allTextContents(),
+      finished.rounds[last].map((r) => String(r.actions)),
+    );
+    await button("Wealth").click();
+    assert.deepEqual(
+      await legend.allTextContents(),
+      finished.rounds[last].map((r) => String(r.treasureValue)),
+    );
+    await button("Activity").click();
+    await metric.selectOption({ label: "Cards trashed" });
+    await check("activity");
     await p.getByRole("tab", { name: "Statistics" }).click();
     await check("comparison");
     assert.equal(await p.locator(".match-comparison thead th").count(), 5);
@@ -110,7 +204,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "Finished game, all three tabs, player selection and drill-down passed at 320, 375 and 1280px.",
+    "Finished game, all four tabs, chart controls, player selection and drill-down passed at 320, 375 and 1280px.",
   );
 } finally {
   await browser.close();

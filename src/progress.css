@@ -1,0 +1,262 @@
+.progress-groups {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  border: 1px solid #385069;
+  border-radius: 11px;
+  padding: 3px;
+  background: #061321;
+}
+.progress-groups button {
+  padding: 9px 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sub);
+  border-radius: 8px;
+}
+.progress-groups button[aria-pressed="true"] {
+  background: #30465b;
+  color: #ffe2ae;
+  box-shadow: inset 0 0 0 1px #eec98666;
+}
+.progress-options,
+.chart-header,
+.round-readout,
+.line-legend button,
+.round-loot,
+.round-loot span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.progress-options {
+  justify-content: space-between;
+  margin: 12px 0;
+  color: var(--sub);
+  font-size: 13px;
+}
+.progress-options select {
+  max-width: 49%;
+  min-width: 0;
+}
+.chart-frame {
+  background: linear-gradient(180deg, #071421d9, #122438b0);
+  border: 1px solid #344d63;
+  padding: 14px;
+  border-radius: 13px;
+}
+.chart-header {
+  justify-content: space-between;
+}
+.chart-header h3,
+.round-purchases h3 {
+  margin: 0;
+  color: var(--pale);
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.chart-header span {
+  color: var(--sub);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.progress-plot {
+  width: 100%;
+  display: block;
+  margin: 4px 0;
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+}
+.progress-plot text {
+  fill: #b8cce1;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.round-readout {
+  justify-content: center;
+  font-size: 13px;
+  color: var(--gold);
+}
+.round-readout button {
+  width: 34px;
+  height: 32px;
+  background: #193149;
+  border: 1px solid #70849b55;
+  border-radius: 8px;
+}
+.round-readout strong {
+  text-align: center;
+  min-width: 116px;
+}
+.line-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  margin-top: 12px;
+  gap: 7px;
+}
+.line-legend button {
+  text-align: left;
+  min-width: 0;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid #3c5167;
+  background: #091827;
+  font-size: 12px;
+}
+.line-legend span {
+  overflow-wrap: anywhere;
+}
+.line-legend button[aria-pressed="false"] {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+.line-legend button[aria-pressed="true"] {
+  opacity: 1;
+}
+.line-legend b {
+  margin-left: auto;
+  font-size: 16px;
+}
+.round-purchases > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  padding: 7px 0;
+  border-bottom: 1px solid #334456;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.round-purchases > div > span {
+  min-width: 56px;
+  text-align: right;
+  color: var(--sub);
+}
+.round-purchases > div > .up {
+  color: #86eac6;
+}
+.round-purchases > div > .down {
+  color: #ffa0a7;
+}
+.round-loot {
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--sub);
+}
+.round-loot span {
+  color: var(--pale);
+}
+.round-loot .card-thumb {
+  width: 33px;
+  height: 26px;
+}
+@media (max-width: 700px) {
+  .progress-groups button {
+    font-size: clamp(10px, 3vw, 12px);
+    padding: 10px 0;
+  }
+  .chart-frame {
+    padding: 10px 8px;
+  }
+  .chart-header h3,
+  .round-purchases h3 {
+    font-size: 14px;
+  }
+  .chart-header span {
+    font-size: 11px;
+  }
+  .progress-options {
+    margin: 9px 0;
+    font-size: 11px;
+  }
+  .progress-options select {
+    font-size: 12px;
+    padding: 8px 4px;
+    max-width: 49%;
+  }
+  .progress-plot text {
+    font-size: 10px;
+  }
+  .line-legend {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    margin-top: 8px;
+  }
+  .line-legend button {
+    gap: 4px;
+    font-size: 11px;
+    padding: 6px;
+    min-height: 36px;
+  }
+  .line-legend svg {
+    width: 16px;
+  }
+  .line-legend b {
+    font-size: 14px;
+  }
+  .round-readout {
+    gap: 5px;
+    font-size: 12px;
+  }
+  .round-readout strong {
+    min-width: 102px;
+  }
+  .round-purchases > div {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) auto;
+    font-size: 12px;
+  }
+  .round-loot {
+    font-size: 11px;
+  }
+  .round-loot span {
+    gap: 4px;
+  }
+  .round-loot .card-thumb {
+    width: 24px;
+    height: 22px;
+  }
+}
+.round-jumps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(88px, 30%), 1fr));
+  gap: 7px;
+  margin-top: 10px;
+}
+.round-jumps button {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border: 1px solid #405469;
+  border-radius: 9px;
+  padding: 10px;
+  font-size: 13px;
+  background: #10243a;
+}
+.round-jumps button:hover {
+  border-color: var(--gold);
+}
+.round-jumps small {
+  color: var(--gold);
+  font-size: 11px;
+}
+.round-jumps span {
+  color: var(--sub);
+  font-size: 12px;
+}
+@media (max-width: 520px) {
+  .round-jumps {
+    gap: 4px;
+  }
+  .round-jumps button {
+    padding: 7px 5px;
+    font-size: 11px;
+  }
+  .round-jumps span,
+  .round-jumps small {
+    font-size: 10px;
+  }
+}

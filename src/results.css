@@ -30,7 +30,7 @@ dialog:has(.match-report) .bottom {
 }
 .report-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   border-bottom: 1px solid var(--line);
   padding: 0 20px;
 }
@@ -445,6 +445,13 @@ dialog:has(.match-report) .bottom {
     flex: 1;
     width: 0;
     height: 57px;
+  }
+  .report-tabs {
+    grid-template-columns: 0.85fr 1.28fr 1fr 1fr;
+    padding: 0 3px;
+  }
+  .report-tabs button {
+    font-size: clamp(10px, 3.2vw, 12px);
   }
   .report-tabs button svg {
     display: none;

@@ -36,13 +36,16 @@ The AI recap shows how many coins each played card contributed, how much the bot
 
 - **Scores** ranks players by VP and breaks ties by turns. Expand a name for the score breakdown and collection. Use the player selector to see individual awards. The best combination is the most frequent pair in which one card drew or enabled the other. The best turn ranks points from retained cards and tokens, then spending. Awards with no qualifying result are omitted.
 - **Card Impact** ranks playable cards. Tap one to see recorded effects, estimated VP credit by scoring destination, and efficiency. Change the ranking to compare VP per copy, cost efficiency, or specific effects. Efficiency divides estimated credit by the printed cost of all acquired copies. This includes gains. Zero-cost cards have no cost ratio.
+- **Progress** charts score, deck composition, wealth, buying power and activity. Compare a metric across players or choose one player to overlay related metrics. Tap or drag across the chart to inspect round values, purchases and score changes. Toggle legend entries to hide lines. Highlights jump to the largest VP gain, peak buying power and first Province purchase.
 - **Statistics** compares all seats. Generated coins count bank deposits once. Buying power includes money in hand, unspent savings and money spent. Unspent coins count income left in play and unused Treasures at cleanup, excluding savings.
+
+A round starts with the opening player and ends after everyone has played once. Progress starts with the initial deal and includes the final board even if the last round ended early. A missing turn has no spending or play data. Scores and deck counts reflect off-turn effects, including attacks. The **Coins in deck** metric sums the printed values of all owned Treasures. Deck counts include every owned zone and count dual-type cards in each applicable category.
 
 The report estimates contributions to positive points. It does not predict how likely a card made someone to win. Scoring cards use their final VP value. Starting cards, penalties and gains without a source do not create credit. Tokens credit the awarding effect. The game pools acquisition history across identical copies, reducing it proportionally when copies leave the deck. It tracks extra Actions, extra Buys and deposits in the order received.
 
 For purchases, the model splits credit by how often each income contribution or discount crosses the price threshold in different orderings, including earlier spending. This is a Shapley value for that purchasing decision. Above 24 contributions it samples 512 deterministic orderings. An extra Buy takes 30% when used. Each play with helpers passes 30% of its credit back to draws, extra Actions and earlier acquisitions. Those percentages are design choices. Attacks, blocks and trashing have their own measured counts. Percentages in Card Impact refer only to traced VP.
 
-The engine keeps the event history private until the game ends. Undo removes the corresponding events. Only the aggregate report goes to the players. Offline training and the AI audit skip recording.
+The engine keeps the event history private until the game ends. Undo removes the corresponding events. Players receive the summary and round history only after the match ends. Offline training and the AI audit skip recording.
 
 ## Phones and hosting
 

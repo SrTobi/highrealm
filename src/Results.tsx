@@ -7,6 +7,7 @@ import {
   Coins,
   Medal,
   ChartNoAxesColumn,
+  ChartLine,
   Layers,
 } from "lucide-react";
 import { cards, is } from "./cards.ts";
@@ -15,8 +16,9 @@ import { CardCollection, CardThumb, RecapContent } from "./Recap.tsx";
 import type { GameView } from "./game.ts";
 import type { ImpactReport, CardStats } from "./impact.ts";
 import "./results.css";
+import { Progress } from "./Progress.tsx";
 
-const categories = ["Scores", "Card Impact", "Statistics"] as const;
+const categories = ["Scores", "Card Impact", "Progress", "Statistics"] as const;
 type Tab = (typeof categories)[number];
 const fmt = (n: number, d = 1) =>
   n > 0 && n < 0.5 * 10 ** -d
@@ -457,7 +459,7 @@ export function Results({
       {reports && (
         <div className="report-tabs" role="tablist" aria-label="Game results">
           {categories.map((name, i) => {
-            const Icon = [Crown, Layers, ChartNoAxesColumn][i];
+            const Icon = [Crown, Layers, ChartLine, ChartNoAxesColumn][i];
             return (
               <button
                 role="tab"
@@ -510,7 +512,7 @@ export function Results({
             ))}
           </>
         )}
-        {tab !== "Statistics" && report && (
+        {(tab === "Card Impact" || tab === "Scores") && report && (
           <>
             <div className="report-chooser">
               <h3>{tab === "Scores" ? "Awards" : "Card Impact"}</h3>
@@ -552,6 +554,15 @@ export function Results({
             <summary>{game.players[last.seat].name} · Final turn</summary>
             <RecapContent recap={last} />
           </details>
+        )}
+        {tab === "Progress" && reports && game.rounds && (
+          <Progress
+            reports={reports}
+            rounds={game.rounds}
+            firstSeat={game.firstSeat}
+            names={game.players.map((p) => p.name)}
+            me={me}
+          />
         )}
         {tab === "Statistics" && reports && (
           <Comparison game={game} games={reports} />
