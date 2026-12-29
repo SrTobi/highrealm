@@ -67,7 +67,9 @@ export function RecapContent({ recap }: { recap: Recap }) {
         <dl className="coin-totals" aria-label="Coins">
           {(["earned", "spent", "left"] as const).map((label) => (
             <div key={label}>
-              <dt>{label}</dt>
+              <dt>
+                {label === "earned" && recap.withdrawn ? "available" : label}
+              </dt>
               <dd>
                 <Coins size={14} aria-hidden="true" />
                 {totals[label]}
@@ -75,6 +77,15 @@ export function RecapContent({ recap }: { recap: Recap }) {
             </div>
           ))}
         </dl>
+      )}
+      {!!(recap.banked || recap.withdrawn) && (
+        <div className="recap-row">
+          <strong>Bank</strong>
+          {!!recap.banked && <span>Deposited {recap.banked}</span>}
+          {!!recap.withdrawn && (
+            <span>Used {recap.withdrawn} for purchases</span>
+          )}
+        </div>
       )}
       {!!recap.tokens && (
         <strong className="token-total">+{recap.tokens} VP from tokens</strong>

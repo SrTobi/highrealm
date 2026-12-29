@@ -667,3 +667,24 @@
     font-size: 11px;
   }
 }
+.set-notes span:has(.lucide-trees),
+.set-picker [data-set="Wildwood"][aria-pressed="true"] {
+  color: #b8edb7;
+  border-color: #7aca8b;
+}
+.set-picker [data-set="Wildwood"][aria-pressed="true"] {
+  background: #173c31;
+}
+.set-notes span:has(.lucide-moon),
+.set-picker [data-set="Moonlit Bazaar"][aria-pressed="true"],
+.token-total.savings,
+.buy-key .savings {
+  color: #dac6ff;
+  border-color: #c39bff;
+}
+.set-picker [data-set="Moonlit Bazaar"][aria-pressed="true"] {
+  background: #342556;
+}
+.buy-key .savings:before {
+  display: none;
+}

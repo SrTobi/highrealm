@@ -18,7 +18,7 @@ try {
     assert.equal(await p.title(), "Highrealm");
     assert.equal(await p.locator("h1").textContent(), "Highrealm");
     await p.getByText("Card Library", { exact: true }).click();
-    assert.equal(await p.locator("dialog .tile").count(), 109);
+    assert.equal(await p.locator("dialog .tile").count(), 149);
     await p.evaluate(() => document.fonts.ready);
     const overflow = await p.locator(".catalog .tile").evaluateAll((tiles) =>
       tiles
@@ -38,9 +38,14 @@ try {
     );
     assert.deepEqual(overflow, []);
     const set = p.getByLabel("Card set", { exact: true });
-    for (const name of ["Tides of Fortune", "Golden Age"]) {
+    for (const [name, n] of [
+      ["Tides of Fortune", 25],
+      ["Golden Age", 25],
+      ["Wildwood", 20],
+      ["Moonlit Bazaar", 20],
+    ]) {
       await set.selectOption(name);
-      assert.equal(await p.locator(".catalog .tile").count(), 25);
+      assert.equal(await p.locator(".catalog .tile").count(), n);
       await p.locator(".catalog .tile").first().click();
       assert.equal(await p.locator("dialog.inspection h2").textContent(), name);
       await p.keyboard.press("Escape");
@@ -82,12 +87,28 @@ try {
   await host.getByText("Create Room", { exact: true }).click();
   const menu = host.getByLabel("Kingdom", { exact: true });
   await menu.selectOption("Random mix");
-  for (const name of ["Highrealm", "Veiled Court", "Golden Age"])
+  for (const name of [
+    "Highrealm",
+    "Veiled Court",
+    "Golden Age",
+    "Wildwood",
+    "Moonlit Bazaar",
+  ])
     await host.getByRole("button", { name, exact: true }).click();
   assert.equal(
     await host.locator('.shelf [data-set="Tides of Fortune"]').count(),
     10,
   );
+  for (const [preset, pack] of [
+    ["The Stag Trail", "Wildwood"],
+    ["Lantern Street", "Moonlit Bazaar"],
+  ]) {
+    await menu.selectOption(preset);
+    assert.equal(
+      await host.locator('.shelf [data-set="' + pack + '"]').count(),
+      10,
+    );
+  }
   await menu.selectOption("Random Golden Age");
   assert.equal(
     await host.locator('.shelf [data-set="Golden Age"]').count(),

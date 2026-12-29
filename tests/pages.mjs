@@ -30,7 +30,7 @@ try {
     await p.locator(".home").waitFor();
     assert.equal(await p.getByText("Join Room").count(), 0);
     await p.getByText("Card Library", { exact: true }).click();
-    assert.equal(await p.locator("dialog .tile").count(), 109);
+    assert.equal(await p.locator("dialog .tile").count(), 149);
     await p
       .locator("dialog img")
       .evaluateAll((images) => Promise.all(images.map((img) => img.decode())));
@@ -78,6 +78,36 @@ try {
     await p.locator("dialog .btn.full").click();
     await p.locator(".home").waitFor();
     assert.equal(p.url(), url);
+    // Coin Pouch is affordable on every opening deal. Its saved coin must
+    // survive the bot turn and be available before playing any Treasures.
+    await p.getByText("Play vs AI", { exact: true }).click();
+    await p
+      .getByLabel("Kingdom", { exact: true })
+      .selectOption("Lantern Street");
+    await p.locator("dialog .primary").click();
+    await p.locator('[data-choice="buy"]').waitFor();
+    if (await p.locator(".recap-popup").count())
+      await p.getByLabel("Dismiss AI recap").click();
+    const pouch = p.locator('.kingdom [aria-label="Coin Pouch"].active');
+    if (touch) await pouch.tap();
+    else await pouch.click();
+    await p.locator(".recap-popup").waitFor();
+    await p.getByLabel("Dismiss AI recap").click();
+    await p.locator(".buy-key .savings").waitFor();
+    assert.match(
+      await p.locator(".buy-key .savings").textContent(),
+      /1 banked/,
+    );
+    const count = await p.locator(".hand [aria-label=Copper]").count();
+    assert.equal(
+      parseInt(await p.locator('[title="Total buying power"]').textContent()),
+      count + 1,
+    );
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
     await p.close();
   }
   assert.deepEqual(errors, []);

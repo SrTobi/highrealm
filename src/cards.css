@@ -783,3 +783,21 @@
     font-size: clamp(9px, 9cqw, 14px);
   }
 }
+.face[data-set="Wildwood"].Action {
+  --tint: #acc794;
+  --light: #f0ffce;
+  --shade: #51805a;
+}
+.face[data-set="Moonlit Bazaar"].Action {
+  --tint: #b7a0e4;
+  --light: #f7eaff;
+  --shade: #7251a7;
+}
+.face[data-set="Wildwood"] .set-icon {
+  color: #17492c;
+  opacity: 1;
+}
+.face[data-set="Moonlit Bazaar"] .set-icon {
+  color: #482477;
+  opacity: 1;
+}

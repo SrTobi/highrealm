@@ -1,6 +1,8 @@
 import { art } from "./assets.ts";
 import { useEffect, useRef, useState } from "react";
 import {
+  Trees,
+  Moon,
   Anchor,
   Sun,
   ArrowDownToLine,
@@ -70,13 +72,17 @@ export function CardFace({ name, discount = 0, count, marked }: FaceProps) {
   const c = cards[name];
   const expansion = cardSet(name);
   const SetIcon =
-    expansion === "Tides of Fortune"
-      ? Anchor
-      : expansion === "Golden Age"
-        ? Sun
-        : expansion === "Veiled Court"
-          ? Crown
-          : Castle;
+    expansion === "Wildwood"
+      ? Trees
+      : expansion === "Moonlit Bazaar"
+        ? Moon
+        : expansion === "Tides of Fortune"
+          ? Anchor
+          : expansion === "Golden Age"
+            ? Sun
+            : expansion === "Veiled Court"
+              ? Crown
+              : Castle;
   const density =
     c.text.length +
     c.bonuses.length * 18 +

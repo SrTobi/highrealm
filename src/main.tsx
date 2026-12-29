@@ -27,6 +27,8 @@ import {
   Search,
   VolumeX,
   ScrollText,
+  Trees,
+  Moon,
   Anchor,
   Sun,
   Layers,
@@ -310,7 +312,10 @@ function Catalog({
 }
 function presetGroup(list: string[]) {
   const packs = new Set(list.map(cardSet));
-  if (packs.has("Tides of Fortune") && packs.has("Golden Age"))
+  if (
+    [...packs].filter((s) => s !== "Highrealm" && s !== "Veiled Court").length >
+    1
+  )
     return "Mixed expansions";
   return [...Object.keys(sets)].reverse().find((s) => packs.has(s));
 }
@@ -467,6 +472,16 @@ function Setup({
         </div>
       )}
       <div className="set-notes">
+        {pick.some((n) => cardSet(n) === "Wildwood") && (
+          <span>
+            <Trees size={15} /> Different card names unlock bonuses
+          </span>
+        )}
+        {pick.some((n) => cardSet(n) === "Moonlit Bazaar") && (
+          <span>
+            <Moon size={15} /> Banked coins last between turns
+          </span>
+        )}
         {pick.some((n) => cards[n].next) && (
           <span>
             <Anchor size={15} /> Durations resolve next turn
@@ -512,6 +527,12 @@ function PlayerBenefits({ player }: { player: GameView["players"][number] }) {
         <span className="token-total">
           <Sun size={14} />
           {player.tokens} VP token{player.tokens === 1 ? "" : "s"}
+        </span>
+      )}
+      {!!player.bank && (
+        <span className="token-total savings">
+          <Moon size={14} />
+          {player.bank} banked
         </span>
       )}
       <Pending names={player.pending} />
@@ -735,7 +756,8 @@ function Board({
   const last = g.recaps[0];
   const choices = boardChoices(q, g.hand, Object.keys(g.supply));
   const popup = last && last.id > dismissed;
-  const budget = g.coins + g.handCoins;
+  const bank = g.players[g.turn].bank ?? 0;
+  const budget = g.coins + g.handCoins + bank;
   const canSpendCoins = [...choices.supply.keys()].some(
     (name) => cards[name].cost > g.discount,
   );
@@ -805,6 +827,7 @@ function Board({
           !inspectMode &&
           canBuy &&
           choices.supply.has(n) &&
+          g.handCoins > 0 &&
           cards[n].cost - g.discount > g.coins
         }
         onClick={(button) => selectCard(n, "supply", button)}
@@ -1025,6 +1048,11 @@ function Board({
                       "Tap to buy"
                     )}
                     <span>{g.coins} in play</span>
+                    {bank > 0 && (
+                      <span className="savings" title="Used after Treasures">
+                        <Moon size={13} />+{bank} banked
+                      </span>
+                    )}
                     {g.handCoins > 0 && (
                       <span className="hand-key">+{g.handCoins} from hand</span>
                     )}
@@ -1039,6 +1067,12 @@ function Board({
         <div className="between hand-title">
           <strong>Your hand · {g.hand.length}</strong>
           <span>
+            {!!me.bank && !canBuy && (
+              <span className="token-total savings">
+                <Moon size={13} />
+                {me.bank} banked{" "}
+              </span>
+            )}
             Deck {me.deck} &nbsp; <b>{me.vp} VP</b>
             {!!me.tokens && (
               <span className="token-total" title="VP tokens included in score">
@@ -1152,6 +1186,12 @@ function Board({
                     ? ""
                     : "Offline · "}
                 {g.players[i].hand} in hand
+                {!!g.players[i].bank && (
+                  <span className="token-total savings">
+                    <Moon size={13} />
+                    {g.players[i].bank}
+                  </span>
+                )}
                 {!!g.players[i].tokens && (
                   <span className="token-total">
                     <Sun size={13} />
@@ -1207,6 +1247,12 @@ function Board({
                 {r.players[i].name} · {s.vp} VP · {s.turns}{" "}
                 {s.turns === 1 ? "turn" : "turns"}
               </summary>
+              {!!s.bank && (
+                <small className="token-total savings">
+                  <Moon size={13} />
+                  {s.bank} banked
+                </small>
+              )}
               {!!s.tokens && (
                 <small className="token-total">
                   <Sun size={14} />
@@ -1451,12 +1497,12 @@ function App() {
               start buying manually. Your last buy ends your turn.
             </p>
             <p>
-              Solid gold borders mean you have enough coins in play. Dashed gold
-              borders mean buying will automatically play Treasures from your
-              hand. The game pays as close to the cost as possible and keeps any
-              surplus for additional buys. You start with one buy. The gold
-              circle shows the price and the dark badge shows how many are left.
-              New cards usually go to your discard pile.
+              Solid gold borders mean you can pay without playing Treasures.
+              Dashed gold borders mean buying will automatically play Treasures
+              from your hand. The game pays as close to the cost as possible and
+              keeps any surplus for additional buys. You start with one buy. The
+              gold circle shows the price and the dark badge shows how many are
+              left. New cards usually go to your discard pile.
             </p>
             <h3>
               <Layers />3 · Clean up
@@ -1481,6 +1527,26 @@ function App() {
               The game ends after a turn when Provinces, Sunspires (if present),
               or any three piles run out. Most VP wins. Ties favor fewer turns,
               then a shared victory.
+            </p>
+            <h3>
+              <Trees />
+              Wildwood
+            </h3>
+            <p>
+              Different cards have different names. A hand of Copper, Silver and
+              Estate has three different cards. A second Copper adds a repeat.
+              Field Guide and Stone Circle count their own name and each other
+              Action name played this turn once.
+            </p>
+            <h3>
+              <Moon />
+              Moonlit Bazaar
+            </h3>
+            <p>
+              Cards that say “bank” put coins aside for you. They stay between
+              turns. Tap a pile to spend coins in play first, then Treasures in
+              hand, then just enough from your bank. Other unused income expires
+              as usual. Moon Palace scores your remaining balance.
             </p>
             <h3>
               <Anchor />
