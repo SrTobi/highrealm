@@ -58,13 +58,9 @@ import "@fontsource/inter/latin-600.css";
 import "./style.css";
 import { CardFace, Tile } from "./CardFace.tsx";
 import { boardChoices, groupCards, handForDisplay } from "./turns.ts";
-import {
-  TurnPopup,
-  RecapContent,
-  CardThumb,
-  CardCollection,
-} from "./Recap.tsx";
+import { TurnPopup, RecapContent, CardThumb } from "./Recap.tsx";
 import "./turns.css";
+import { Results } from "./Results.tsx";
 import { handGap, handRows, useHandSize } from "./hand.ts";
 import { useCardMotion } from "./motion.ts";
 
@@ -1226,6 +1222,7 @@ function Board({
       )}
       {results && (
         <Modal
+          wide
           title={
             g.winners.length > 1
               ? "Shared victory"
@@ -1235,33 +1232,11 @@ function Board({
           }
           close={() => open("leave")}
         >
-          {last && last.id === g.revision && (
-            <section className="final-recap">
-              <h3>{r.players[last.seat].name} · Final turn</h3>
-              <RecapContent recap={last} />
-            </section>
-          )}
-          {g.players.map((s, i) => (
-            <details key={i}>
-              <summary>
-                {r.players[i].name} · {s.vp} VP · {s.turns}{" "}
-                {s.turns === 1 ? "turn" : "turns"}
-              </summary>
-              {!!s.bank && (
-                <small className="token-total savings">
-                  <Moon size={13} />
-                  {s.bank} banked
-                </small>
-              )}
-              {!!s.tokens && (
-                <small className="token-total">
-                  <Sun size={14} />
-                  {s.tokens} VP from tokens included
-                </small>
-              )}
-              {s.collection && <CardCollection names={s.collection} />}
-            </details>
-          ))}
+          <Results
+            game={g}
+            me={r.me}
+            avatar={(i) => <Avatar id={r.players[i].avatar} />}
+          />
           <div className="row bottom">
             <button className="btn" onClick={() => send("leave")}>
               Main menu

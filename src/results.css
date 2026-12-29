@@ -1,0 +1,458 @@
+dialog:has(.match-report) {
+  width: min(820px, 96vw);
+  background: linear-gradient(145deg, #172e47 0%, #091727 50%, #0b1c2f 100%);
+  overflow: hidden;
+}
+dialog:has(.match-report) .inside {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 89dvh;
+}
+dialog:has(.match-report) .modal-title {
+  padding: 18px 22px 10px;
+  margin: 0;
+  border: none;
+}
+dialog:has(.match-report) .modal-title h2 {
+  overflow-wrap: anywhere;
+}
+dialog:has(.match-report) .bottom {
+  padding: 14px 22px;
+  border-top: 1px solid var(--line);
+  margin: 0;
+}
+.match-report {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  font-variant-numeric: tabular-nums;
+}
+.report-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid var(--line);
+  padding: 0 20px;
+}
+.report-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  justify-content: center;
+  color: var(--sub);
+  font-size: 14px;
+  padding: 12px 0;
+  border-bottom: 3px solid transparent;
+}
+.report-tabs [aria-selected="true"] {
+  color: var(--gold);
+  border-color: currentColor;
+  background: linear-gradient(transparent, #f4c7690d);
+  font-weight: 600;
+}
+#report-content {
+  padding: 16px 22px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #ad9054 #071525;
+}
+.match-report summary {
+  list-style: none;
+}
+.match-report summary::-webkit-details-marker {
+  display: none;
+}
+.match-report details[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.standing {
+  background: #ffffff06;
+  border-radius: 12px;
+  border: 1px solid #aac1d52b;
+  padding: 11px 14px;
+  margin-bottom: 8px;
+}
+.standing.won {
+  border-color: #d6ad64a1;
+  background: linear-gradient(110deg, #b77d242e, #edc4750a);
+}
+.standing summary,
+.report-chooser,
+.impact-heading,
+.impact-list summary,
+.impact-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.standing summary > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.standing summary small,
+.honors span,
+.rank-value small {
+  display: block;
+  color: var(--sub);
+  font-size: 12px;
+  margin-top: 3px;
+}
+.standing .avatar {
+  width: 42px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.standing b {
+  color: var(--pale);
+  font:
+    700 22px Cinzel,
+    serif;
+}
+.standing.won b,
+.standing.won strong {
+  color: var(--gold);
+}
+.standing strong svg {
+  margin-right: 6px;
+  vertical-align: -2px;
+}
+.report-chooser,
+.impact-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 15px 0 11px;
+}
+.report-chooser:first-child {
+  margin-top: 0;
+}
+.report-chooser h3 {
+  margin: 0;
+  color: var(--gold);
+  font-size: 19px;
+}
+.match-report select {
+  padding: 7px 10px;
+  font-size: 13px;
+  max-width: min(100%, 230px);
+  width: auto;
+}
+.honors {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.honors > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px;
+  background: #061220a1;
+  border: 1px solid #8daccc24;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.honors small {
+  display: block;
+  color: var(--gold);
+  font-size: 11px;
+  margin-bottom: 3px;
+  font-weight: 600;
+}
+.honors strong {
+  font:
+    700 15px Lora,
+    serif;
+}
+.honors span {
+  font-size: 11px;
+}
+.award-art {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  color: var(--gold);
+}
+.award-art .card-thumb {
+  width: 49px;
+  height: 59px;
+  border-radius: 6px;
+}
+.award-art .card-thumb:not(:only-child) {
+  height: 29px;
+}
+.report-note,
+.method p,
+.impact-heading {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--sub);
+  margin: 12px 0;
+}
+.impact-link,
+.impact-heading b,
+.method summary {
+  color: var(--gold);
+}
+.impact-link,
+.method,
+.final-recap {
+  font-size: 13px;
+}
+.impact-link {
+  padding: 7px 0;
+  gap: 4px;
+}
+.impact-list details {
+  padding: 0;
+  border-color: #789abe38;
+}
+.impact-list summary {
+  padding: 8px 0;
+}
+.impact-list summary:hover {
+  background: #ffffff06;
+}
+.impact-list summary > small {
+  width: 20px;
+  text-align: center;
+  color: var(--sub);
+}
+.impact-list .card-thumb {
+  width: 54px;
+  height: 44px;
+  border-radius: 6px;
+}
+.rank-track {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+}
+.rank-track > div {
+  height: 5px;
+  border-radius: 6px;
+  background: #48617866;
+  margin-top: 8px;
+}
+.rank-track i {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #38918d, #96e3c9);
+}
+.impact-list details:first-child i {
+  background: linear-gradient(90deg, #bc8a45, #ffda85);
+}
+.rank-value {
+  font-weight: 600;
+  text-align: right;
+  font-size: 14px;
+  color: var(--pale);
+}
+.rank-value small {
+  font-weight: 400;
+  font-size: 11px;
+}
+.impact-detail {
+  display: grid;
+  grid-template-columns: 28% 1fr;
+  padding: 14px;
+  border-radius: 10px;
+  background: #061320;
+  gap: 16px;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+.impact-detail > img {
+  width: 100%;
+  border-radius: 8px;
+}
+.impact-detail strong {
+  color: var(--gold);
+}
+.path-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 9px 0;
+}
+.path-list span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  background: #182e43;
+  padding: 4px 7px;
+  border-radius: 6px;
+}
+.path-list .card-thumb {
+  width: 22px;
+  height: 22px;
+}
+.impact-detail dl {
+  margin: 0;
+}
+.impact-detail dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 0;
+  border-bottom: 1px solid #ffffff14;
+}
+.impact-detail dt {
+  color: var(--sub);
+}
+.impact-detail dd {
+  margin: 0;
+  white-space: nowrap;
+}
+.method summary::before {
+  content: "+ ";
+  font-weight: bold;
+}
+.method[open] summary::before {
+  content: "− ";
+}
+.match-comparison {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+}
+.match-comparison th,
+.match-comparison td {
+  padding: 10px 6px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.match-comparison th:first-child {
+  text-align: left;
+  width: 36%;
+}
+.match-comparison thead th {
+  position: sticky;
+  top: -16px;
+  background: #213951;
+  color: var(--pale);
+}
+.match-comparison tbody th {
+  color: var(--sub);
+  font-weight: 400;
+}
+.match-comparison tbody tr:nth-child(odd) {
+  background: #ffffff06;
+}
+.match-comparison td.peak {
+  color: var(--gold);
+  font-weight: 600;
+}
+@media (max-width: 700px) {
+  .honors {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .match-comparison {
+    font-size: 12px;
+  }
+  .match-comparison th,
+  .match-comparison td {
+    padding: 9px 3px;
+  }
+  .match-comparison th:first-child {
+    width: 33%;
+  }
+  .report-tabs {
+    padding: 0 6px;
+  }
+  .report-tabs button {
+    font-size: 12px;
+  }
+  #report-content {
+    padding: 12px;
+  }
+  .match-comparison thead th {
+    top: -12px;
+  }
+  dialog:has(.match-report) .bottom {
+    padding: 10px 12px;
+  }
+  dialog:has(.match-report) .modal-title {
+    padding: 14px 14px 5px;
+  }
+  .impact-detail {
+    grid-template-columns: 1fr;
+    padding: 12px;
+    gap: 10px;
+  }
+  .impact-detail > img {
+    width: 100%;
+    height: 100px;
+    object-fit: cover;
+  }
+  .standing {
+    padding: 8px;
+  }
+  .standing summary,
+  .impact-list summary {
+    gap: 7px;
+  }
+  .standing b {
+    font-size: 17px;
+  }
+  .standing .avatar {
+    width: 34px;
+    height: 34px;
+  }
+  .standing strong,
+  .rank-track,
+  .rank-value {
+    font-size: 13px;
+  }
+  .impact-list .card-thumb {
+    width: 39px;
+    height: 36px;
+  }
+  .impact-list .path-list .card-thumb {
+    width: 20px;
+    height: 20px;
+  }
+  .rank-value small {
+    font-size: 10px;
+  }
+  .report-chooser h3 {
+    font-size: 16px;
+  }
+  .match-report select {
+    max-width: 54%;
+  }
+}
+@media (max-width: 520px) {
+  .honors > div {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+    padding: 7px;
+  }
+  .award-art {
+    display: flex;
+    width: 100%;
+  }
+  .award-art .card-thumb,
+  .award-art .card-thumb:not(:only-child) {
+    flex: 1;
+    width: 0;
+    height: 57px;
+  }
+  .report-tabs button svg {
+    display: none;
+  }
+  .impact-list summary > small {
+    width: 12px;
+  }
+  .impact-heading {
+    gap: 5px;
+  }
+}
