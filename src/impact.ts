@@ -150,9 +150,23 @@ type Turn = {
   spent: number;
   points: number;
   bought: string[];
+  actionsPlayed: number;
+  treasuresPlayed: number;
+  discounts: number;
+  unspent: number;
 };
 function turn(number: number) {
-  return { number, power: 0, spent: 0, points: 0, bought: [] } satisfies Turn;
+  return {
+    number,
+    power: 0,
+    spent: 0,
+    points: 0,
+    bought: [],
+    actionsPlayed: 0,
+    treasuresPlayed: 0,
+    discounts: 0,
+    unspent: 0,
+  } satisfies Turn;
 }
 export function analyze(events: MatchEvent[], finalPoints: Weights) {
   const rows = new Map<string, CardStats>();
@@ -205,6 +219,7 @@ export function analyze(events: MatchEvent[], finalPoints: Weights) {
   for (const { kind, name, amount, target, balance } of events) {
     if (kind === "end") {
       current.power = current.spent + amount + (balance ?? 0);
+      current.unspent = amount;
       totals.power += current.power;
       totals.spent += current.spent;
       totals.wasted += amount;
@@ -269,6 +284,8 @@ export function analyze(events: MatchEvent[], finalPoints: Weights) {
       case "repeat":
       case "revealPlay": {
         s.played++;
+        if (is(name, "Action")) current.actionsPlayed++;
+        if (is(name, "Treasure")) current.treasuresPlayed++;
         const helpers: Weights[] = [];
         const draw =
           kind === "play" || kind === "free"
@@ -328,6 +345,7 @@ export function analyze(events: MatchEvent[], finalPoints: Weights) {
       case "buy": {
         const pool = [...spendable];
         const saved = cards[name].cost - amount;
+        current.discounts += saved;
         for (const d of discounts.slice(0, saved)) {
           row(d.name).saved++;
           pool.push({ amount: 1, weights: d.weights });
@@ -390,13 +408,16 @@ export function analyze(events: MatchEvent[], finalPoints: Weights) {
     const cost = s.copies * cards[s.name].cost;
     s.efficiency = cost ? s.credit / cost : 0;
   }
-  const best = history.sort(
+  const best = [...history].sort(
     (a, b) => b.points - a.points || b.spent - a.spent || b.power - a.power,
   )[0];
   const combo = [...pairs.entries()].sort((a, b) => b[1] - a[1])[0];
   return {
     stats,
     totals,
+    // These are actual turn results. The award's estimated points use
+    // end-game card values, so they don't belong on the score timeline.
+    turns: history.map(({ number, points, ...turn }) => turn),
     best,
     combo: combo ? { names: combo[0].split("|"), count: combo[1] } : undefined,
   };

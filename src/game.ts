@@ -56,6 +56,25 @@ export function score(p: Player) {
   const { list, value } = scoring(p);
   return list.reduce((n, c) => n + value(c), p.tokens);
 }
+function snapshot(p: Player) {
+  const { list, value } = scoring(p);
+  const treasures = list.filter(treasure);
+  return {
+    vp: list.reduce((sum, c) => sum + value(c), p.tokens),
+    tokens: p.tokens,
+    deck: list.length,
+    actions: list.filter(action).length,
+    treasures: treasures.length,
+    victories: list.filter(victory).length,
+    curses: list.filter((n) => n === "Curse").length,
+    treasureValue: treasureCoins(treasures, 0),
+    bank: p.bank,
+    drawn: 0,
+    trashed: 0,
+    gained: 0,
+  };
+}
+export type RoundSnapshot = ReturnType<typeof snapshot>;
 function finalPoints(p: Player) {
   const { list, value } = scoring(p);
   const points: Record<string, number> = {};
@@ -171,6 +190,23 @@ export class Game {
   private activity = emptyActivity();
   private events?: MatchEvent[];
   private reports?: ImpactReport[];
+  private readonly firstSeat: number;
+  private rounds?: RoundSnapshot[][];
+  private roundStart = 0;
+  // Sample everyone at the same instant, including any off-turn attacks
+  // or reactions after a player's turn. Undo cannot cross cleanup.
+  private recordRound() {
+    if (!this.rounds || !this.events) return;
+    const points = this.players.map(snapshot);
+    for (let i = this.roundStart; i < this.events.length; i++) {
+      const { seat, kind } = this.events[i];
+      if (kind === "draw") points[seat].drawn++;
+      if (kind === "trash") points[seat].trashed++;
+      if (kind === "gain" || kind === "buy") points[seat].gained++;
+    }
+    this.roundStart = this.events.length;
+    this.rounds.push(points);
+  }
   private source = "";
   private track(
     kind: EventKind,
@@ -267,6 +303,7 @@ export class Game {
   ) {
     if (recordMatch) this.events = [];
     this.random = random;
+    this.firstSeat = first;
     this.turn = first;
     this.players = names.map((name) => {
       const p = {
@@ -295,6 +332,7 @@ export class Game {
       Gold: 30,
       Curse: 10 * (names.length - 1),
     });
+    if (recordMatch) this.rounds = [this.players.map(snapshot)];
     this.flow = this.run();
     this.advance("");
   }
@@ -481,6 +519,7 @@ export class Game {
     const p = this.players[index];
     return {
       turn: this.turn,
+      firstSeat: this.firstSeat,
       recaps: this.recaps,
       revision: this.revision,
       canUndo: index === this.turn && this.canUndo,
@@ -503,6 +542,7 @@ export class Game {
       phase: this.prompt?.kind,
       winners: this.winners,
       reports: this.reports,
+      rounds: this.winners.length ? this.rounds : undefined,
       players: this.players.map((q, i) => ({
         name: q.name,
         turns: q.turns,
@@ -726,11 +766,14 @@ export class Game {
       p.turns++;
       // Credit the next seat’s start-of-turn income to its own receipt.
       this.activity = emptyActivity();
+      const finished =
+        !this.supply.Province || this.supply.Sunspire === 0 || this.empty >= 3;
       if (
-        !this.supply.Province ||
-        this.supply.Sunspire === 0 ||
-        this.empty >= 3
-      ) {
+        this.rounds &&
+        (finished || this.players.every((q) => q.turns === p.turns))
+      )
+        this.recordRound();
+      if (finished) {
         const points = this.players.map(score);
         const best = Math.max(...points);
         const tie = this.players
