@@ -12,6 +12,7 @@ export type Player = {
   aside: string[];
   pending: string[];
   tokens: number;
+  bank: number;
   turns: number;
 };
 export type Prompt = {
@@ -39,6 +40,9 @@ export function score(p: Player) {
     Laurels: 1 + Math.floor(p.tokens / 3),
     Gardens: Math.floor(list.length / 10),
     Duke: duchies,
+    "Wild Meadow": Math.floor(new Set(list.filter(action)).size / 3),
+    "Elder Tree": Math.floor(new Set(list).size / 3),
+    "Moon Palace": 3 + Math.min(3, Math.floor(p.bank / 2)),
   };
   return list.reduce((n, c) => n + (variable[c] ?? cards[c].vp), p.tokens);
 }
@@ -108,6 +112,8 @@ function emptyActivity(): TurnActivity {
     played: [],
     arrivals: [],
     tokens: 0,
+    banked: 0,
+    withdrawn: 0,
     bought: [],
     discarded: [],
     cleanup: [],
@@ -212,6 +218,7 @@ export class Game {
         pending: [],
         tokens: 0,
         turns: 0,
+        bank: 0,
       };
       this.draw(p, 5);
       return p;
@@ -254,12 +261,27 @@ export class Game {
       source,
     );
   }
+  private deposit(name: string, n: number) {
+    this.current.bank += n;
+    this.activity.banked += n;
+    this.note(
+      this.current.name +
+        " banked " +
+        n +
+        (n === 1 ? " coin" : " coins") +
+        " (" +
+        name +
+        ").",
+      name,
+    );
+  }
   private applyBenefits(name: string, b: Benefits) {
     if (b.draw) this.draw(this.current, b.draw);
     this.actions += b.actions ?? 0;
     this.buys += b.buys ?? 0;
     this.earn(name, b.coins ?? 0);
     this.discount += b.discount ?? 0;
+    if (b.bank) this.deposit(name, b.bank);
     if (b.tokens) this.award(name, b.tokens);
   }
   private playTreasures(names: string[]) {
@@ -277,19 +299,37 @@ export class Game {
   }
   private affordable(money: string[]) {
     if (!this.buys) return [];
-    const budget = this.coins + treasureCoins(money, this.silverBonus);
+    const budget =
+      this.coins + this.current.bank + treasureCoins(money, this.silverBonus);
     return this.available.filter((c) => this.cost(c) <= budget);
   }
   private buy(name: string, money: string[]) {
     // Reserve only the treasures needed now. Surplus carries over to later buys.
     const price = this.cost(name);
-    this.playTreasures(payment(money, price - this.coins, this.silverBonus));
+    // Spend temporary income first. A bank withdrawal only covers a shortfall.
+    const short = price - this.coins - treasureCoins(money, this.silverBonus);
+    if (short > 0) {
+      this.playTreasures(money.slice());
+      this.current.bank -= short;
+      this.activity.withdrawn += short;
+      this.earn("Bank", short);
+      this.note(
+        this.current.name +
+          " spent " +
+          short +
+          (short === 1 ? " banked coin." : " banked coins."),
+      );
+    } else
+      this.playTreasures(payment(money, price - this.coins, this.silverBonus));
     this.coins -= price;
     this.buys--;
     this.activity.paid.push(price);
     this.activity.bought.push(name);
     this.gain(this.current, name, "discard", price);
     if (name === "Silk Bale") this.award(name);
+    if (name === "Coin Pouch" || (name === "Blue Urn" && !this.current.bank))
+      this.deposit(name, 1);
+    if (name === "Star Ruby") this.deposit(name, 2);
   }
   get empty() {
     return Object.values(this.supply).filter((n) => !n).length;
@@ -398,6 +438,7 @@ export class Game {
         played: q.played,
         pending: q.pending,
         tokens: q.tokens,
+        bank: q.bank,
         vp: this.winners.length || i === index ? score(q) : null,
         collection: this.winners.length ? sorted(owned(q)) : undefined,
       })),
@@ -683,6 +724,92 @@ export class Game {
       if (b === "Gain Gold") this.gain(p, "Gold");
     };
     switch (c) {
+      case "Red Fox":
+      case "Falcon":
+        if (new Set(h).size === h.length) {
+          if (c === "Red Fox") this.earn(c, 1);
+          else this.actions += 2;
+        }
+        break;
+      case "Berry Basket":
+        if (new Set(h).size >= 3) this.earn(c, 1);
+        break;
+      case "Royal Stag":
+        if (new Set(h).size >= 4) this.earn(c, 2);
+        break;
+      case "Glasshouse":
+        if (new Set(h).size >= 5) this.buys++;
+        break;
+      case "Moss Bridge":
+        if (this.playedActions > 1) this.draw(p, 1);
+        break;
+      case "Herbalist":
+      case "Money Changer": {
+        const opts = h.filter((n) =>
+          c === "Herbalist"
+            ? h.indexOf(n) !== h.lastIndexOf(n)
+            : n === "Copper",
+        );
+        if (!opts.length) break;
+        const t = yield* choose("trash", d.text, [...opts, "Done"]);
+        if (t !== "Done") {
+          remove(h, t);
+          this.trash.push(t);
+          this.note(p.name + " trashed " + t + ".", t);
+          if (c === "Money Changer") this.deposit(c, 2);
+        }
+        break;
+      }
+      case "Timber Mill":
+        if (new Set(h).size < h.length) this.earn(c, 1);
+        break;
+      case "Ranger":
+      case "Warden": {
+        const ranger = c === "Ranger";
+        const have = new Set(owned(p));
+        const opts = upto(ranger ? 4 : 5).filter(
+          (n) => !have.has(n) && (!ranger || action(n)),
+        );
+        const t = yield* choose("gain", d.text, opts);
+        if (t) this.gain(p, t, ranger ? "hand" : "discard");
+        break;
+      }
+      case "Hollow Oak":
+        this.earn(c, Math.min(3, new Set(h.filter(victory)).size));
+        break;
+      case "Field Guide":
+      case "Stone Circle": {
+        const n = new Set(this.activity.played.filter(action)).size;
+        if (c === "Field Guide") this.draw(p, Math.min(3, n));
+        else this.earn(c, Math.min(4, n));
+        break;
+      }
+      case "Tree Village":
+        if (new Set(h.filter(action)).size >= 2) this.draw(p, 1);
+        break;
+      case "Spice Stall":
+      case "Bathhouse":
+        if (!p.bank) this.deposit(c, 1);
+        break;
+      case "Night Lamp":
+        if (p.bank) this.earn(c, 1);
+        break;
+      case "Silk Tent":
+        if (p.bank) this.draw(p, 2);
+        break;
+      case "Brass Scales":
+        if (h.includes("Silver")) this.deposit(c, 1);
+        break;
+      case "Jeweler":
+        if (h.some((n) => treasure(n) && this.cost(n) >= 5)) this.deposit(c, 2);
+        break;
+      case "Minstrels":
+        if (p.bank) this.actions++;
+        else this.deposit(c, 1);
+        break;
+      case "Patron":
+        if (p.bank >= 3) this.draw(p, 2);
+        break;
       case "Net Mender":
         if (yield* this.select(p, c, "discard", 1, true)) this.draw(p, 2);
         break;
@@ -694,13 +821,19 @@ export class Game {
       case "Dockhand":
         if (this.playedActions === 1) this.buys++;
         break;
+      case "Base Camp":
       case "Star Pilot": {
-        const options = p.discard.filter((n) => cards[n].next);
+        const options = p.discard.filter((n) =>
+          c === "Star Pilot" ? cards[n].next : action(n) && !h.includes(n),
+        );
         if (!options.length) break;
-        const t = yield* choose("recover", "Return a Duration to your hand?", [
-          ...options,
-          "Pass",
-        ]);
+        const t = yield* choose(
+          "recover",
+          c === "Star Pilot"
+            ? "Return a Duration to your hand?"
+            : "Return an Action to your hand?",
+          [...options, "Pass"],
+        );
         if (t !== "Pass") {
           remove(p.discard, t);
           h.push(t);
@@ -708,12 +841,13 @@ export class Game {
         }
         break;
       }
+      case "Trail Scout":
       case "Pearl Hunter": {
         const t = this.take(p, 1)[0];
         if (t) {
           h.push(t);
           this.note(p.name + " revealed " + t + ".", t);
-          if (treasure(t)) this.earn(c, 2);
+          if (c === "Trail Scout" ? action(t) : treasure(t)) this.earn(c, 2);
         }
         break;
       }
@@ -730,6 +864,7 @@ export class Game {
         this.earn(c, Math.min(3, p.played.filter((n) => cards[n].next).length));
         break;
       case "Fish Auction":
+      case "Silk Trader":
       case "Glassblower": {
         const fish = c === "Fish Auction";
         const opts = h.filter(fish ? victory : treasure);
@@ -738,13 +873,16 @@ export class Game {
           "discard",
           fish
             ? "Discard a Victory card for +2 Coins?"
-            : "Discard a Treasure for a VP token and a card?",
+            : c === "Silk Trader"
+              ? d.text
+              : "Discard a Treasure for a VP token and a card?",
           [...opts, "Done"],
         );
         if (t !== "Done") {
           remove(h, t);
           this.discard(p, c, t);
           if (fish) this.earn(c, 2);
+          else if (c === "Silk Trader") this.deposit(c, cards[t].coins + 1);
           else {
             this.award(c);
             this.draw(p, 1);

@@ -60,6 +60,8 @@ export const initial: Weights = {
 };
 
 const thinning = new Set([
+  "Herbalist",
+  "Money Changer",
   "Chapel",
   "Moneylender",
   "Sentry",
@@ -124,7 +126,9 @@ export function preference(
 ) {
   const c = cards[name];
   const draw =
-    name === "Library" || name === "Nobles" ? 1 : Math.min(1, c.draw / 2);
+    name === "Library" || name === "Nobles" || name === "Field Guide"
+      ? 1
+      : Math.min(1, c.draw / 2);
   const village = c.actions >= 2;
   const attack = is(name, "Attack");
   const points =
@@ -133,7 +137,11 @@ export function preference(
   let focus = 0;
   switch (style) {
     case "Merchant":
-      focus = is(name, "Treasure") ? 1 : c.buys && c.coins ? 0.65 : 0;
+      focus = is(name, "Treasure")
+        ? 1
+        : c.bank || c.next?.bank || (c.buys && c.coins)
+          ? 0.65
+          : 0;
       break;
     case "Architect":
       focus = village && d.excessActions > 0 ? 1 : draw;

@@ -1,4 +1,6 @@
 import {
+  wildwoodCards,
+  bazaarCards,
   tidesCards,
   goldenBasics,
   goldenCards,
@@ -8,6 +10,7 @@ import {
 export type Card = {
   next?: Benefits;
   tokens?: number;
+  bank?: number;
   discount?: number;
   name: string;
   art: number;
@@ -530,7 +533,13 @@ action(
   "Name a card. Reveal your top card and draw it if it matches.",
 );
 export const veiledCourt = Object.keys(cards).slice(33);
-for (const c of [...tidesCards, ...goldenBasics, ...goldenCards])
+for (const c of [
+  ...tidesCards,
+  ...goldenBasics,
+  ...goldenCards,
+  ...wildwoodCards,
+  ...bazaarCards,
+])
   cards[c.name] = c;
 export const tides = tidesCards.map((c) => c.name);
 export const goldenAge = goldenCards.map((c) => c.name);
@@ -540,6 +549,8 @@ export const sets: Record<string, string[]> = {
   "Veiled Court": veiledCourt,
   "Tides of Fortune": tides,
   "Golden Age": goldenAge,
+  Wildwood: wildwoodCards.map((c) => c.name),
+  "Moonlit Bazaar": bazaarCards.map((c) => c.name),
 };
 export const kingdom = Object.values(sets).flat();
 export function cardSet(name: string) {
@@ -631,6 +642,30 @@ export const presets: Record<string, string[]> = {
     ),
   "The Silk Route":
     "Mail Boat,Hidden Cove,Cliff Mills,Silk Armada,Sea Caves,Silk Bale,Chronicler,Grand Fountain,Laurels,Gold Crucible".split(
+      ",",
+    ),
+  "The Stag Trail":
+    "Red Fox,Trail Scout,Moss Bridge,Herbalist,Royal Stag,Falcon,Ranger,Field Guide,Stone Circle,Wild Meadow".split(
+      ",",
+    ),
+  "Roots and Wings":
+    "Berry Basket,Base Camp,Timber Mill,Hollow Oak,Glasshouse,Tree Village,Warden,Kingfisher,Amber,Elder Tree".split(
+      ",",
+    ),
+  "Lantern Street":
+    "Coin Pouch,Fruit Seller,Spice Stall,Night Lamp,Money Changer,Silk Tent,Brass Scales,Night Market,Royal Vault,Moon Palace".split(
+      ",",
+    ),
+  "The Sapphire Road":
+    "Sand Caravan,Jeweler,Minstrels,Blue Urn,Silk Trader,Bathhouse,Patron,Astrolabe,Star Ruby,Crescent Bay".split(
+      ",",
+    ),
+  "Amber and Silk":
+    "Red Fox,Herbalist,Ranger,Field Guide,Amber,Silk Tent,Sand Caravan,Jeweler,Night Market,Moon Palace".split(
+      ",",
+    ),
+  "Six Realms":
+    "Throne Room,Mill,Courtier,Cliff Mills,Grand Fountain,Trail Scout,Stone Circle,Fruit Seller,Silk Tent,Crescent Bay".split(
       ",",
     ),
   "A Crown at Sea":

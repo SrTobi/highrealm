@@ -7,6 +7,7 @@ export type Benefits = {
   coins?: number;
   discount?: number;
   tokens?: number;
+  bank?: number;
 };
 
 export function describe(b: Benefits, count = 1) {
@@ -21,6 +22,10 @@ export function describe(b: Benefits, count = 1) {
     if (n)
       lines.push("+" + n * count + " " + label + (n * count === 1 ? "" : "s"));
   }
+  if (b.bank)
+    lines.push(
+      "Bank " + b.bank * count + " coin" + (b.bank * count === 1 ? "" : "s"),
+    );
   if (b.discount) lines.push("−" + b.discount * count + " per card");
   return lines;
 }
@@ -314,4 +319,226 @@ export const goldenCards: Card[] = [
     0,
     "2 VP plus 1 VP per different Treasure you own.",
   ),
+];
+
+export const wildwoodCards: Card[] = [
+  play(
+    114,
+    "Red Fox",
+    2,
+    { draw: 1, actions: 1 },
+    "If your hand has no repeats, +1 Coin.",
+  ),
+  play(
+    115,
+    "Trail Scout",
+    3,
+    { actions: 1 },
+    "Reveal and draw your top card. If it is an Action, +2 Coins.",
+  ),
+  play(
+    116,
+    "Berry Basket",
+    2,
+    { buys: 1, coins: 1 },
+    "If you hold 3 different cards, +1 Coin.",
+  ),
+  play(
+    117,
+    "Moss Bridge",
+    3,
+    { actions: 2 },
+    "If this is not your first Action this turn, +1 Card.",
+  ),
+  play(
+    118,
+    "Herbalist",
+    3,
+    { draw: 1, actions: 1 },
+    "You may trash one card from a matching pair in hand.",
+  ),
+  play(
+    119,
+    "Royal Stag",
+    4,
+    { draw: 1, actions: 1 },
+    "If you hold 4 different cards, +2 Coins.",
+  ),
+  play(
+    120,
+    "Base Camp",
+    3,
+    { actions: 2, buys: 1 },
+    "You may take an Action from discard if you have none of it in hand.",
+  ),
+  play(
+    121,
+    "Falcon",
+    4,
+    { draw: 2 },
+    "If your hand has no repeats, +2 Actions.",
+  ),
+  play(
+    122,
+    "Timber Mill",
+    4,
+    { buys: 1, coins: 2 },
+    "If you hold a matching pair, +1 Coin.",
+  ),
+  play(
+    123,
+    "Ranger",
+    4,
+    { actions: 1 },
+    "Gain an Action you do not own costing up to 4, into your hand.",
+  ),
+  play(
+    124,
+    "Hollow Oak",
+    4,
+    { draw: 1, actions: 1 },
+    "+1 Coin per different Victory card in hand, up to 3.",
+  ),
+  play(
+    125,
+    "Glasshouse",
+    5,
+    { draw: 2, actions: 1 },
+    "If you hold 5 different cards, +1 Buy.",
+  ),
+  play(
+    126,
+    "Field Guide",
+    4,
+    { actions: 1 },
+    "Draw 1 card per different Action played this turn, up to 3.",
+  ),
+  play(
+    127,
+    "Stone Circle",
+    5,
+    { actions: 1, buys: 1 },
+    "+1 Coin per different Action played this turn, up to 4.",
+  ),
+  play(
+    128,
+    "Tree Village",
+    5,
+    { draw: 1, actions: 2 },
+    "If you hold 2 different Actions, +1 Card.",
+  ),
+  play(
+    129,
+    "Warden",
+    5,
+    { coins: 2 },
+    "Gain a card you do not own costing up to 5.",
+  ),
+  voyage(
+    130,
+    "Kingfisher",
+    4,
+    { draw: 1, actions: 1 },
+    { draw: 1, actions: 1 },
+  ),
+  wealth(131, "Amber", 5, 2, 1),
+  wealth(132, "Wild Meadow", 4, 0, 0, "1 VP per 3 different Actions you own."),
+  wealth(133, "Elder Tree", 6, 0, 0, "1 VP per 3 different cards you own."),
+];
+
+export const bazaarCards: Card[] = [
+  wealth(134, "Coin Pouch", 2, 1, 0, "Bank 1 coin when you buy this."),
+  play(135, "Fruit Seller", 2, { actions: 1, buys: 1, bank: 1 }),
+  play(
+    136,
+    "Spice Stall",
+    3,
+    { coins: 2 },
+    "If your bank is empty, bank 1 coin.",
+  ),
+  play(
+    137,
+    "Night Lamp",
+    3,
+    { draw: 1, actions: 1 },
+    "If you have banked coins, +1 Coin.",
+  ),
+  play(
+    138,
+    "Money Changer",
+    3,
+    { actions: 1 },
+    "You may trash a Copper to bank 2 coins.",
+  ),
+  play(
+    139,
+    "Silk Tent",
+    3,
+    { actions: 2 },
+    "If you have banked coins, +2 Cards.",
+  ),
+  voyage(140, "Sand Caravan", 4, { actions: 1, bank: 1 }, { draw: 1, bank: 1 }),
+  play(
+    141,
+    "Brass Scales",
+    4,
+    { draw: 1, actions: 1 },
+    "If you hold a Silver, bank 1 coin.",
+  ),
+  play(
+    142,
+    "Jeweler",
+    4,
+    { coins: 2 },
+    "If you hold a Treasure costing 5 or more, bank 2 coins.",
+  ),
+  play(143, "Night Market", 5, { draw: 1, actions: 1, buys: 1, bank: 1 }),
+  play(
+    144,
+    "Minstrels",
+    4,
+    { draw: 2 },
+    "If you have banked coins, +1 Action. Otherwise bank 1 coin.",
+  ),
+  wealth(
+    145,
+    "Blue Urn",
+    4,
+    2,
+    0,
+    "If your bank is empty when you buy this, bank 1 coin.",
+  ),
+  play(146, "Royal Vault", 5, { buys: 1, bank: 3 }),
+  play(
+    147,
+    "Silk Trader",
+    5,
+    { actions: 1, coins: 1 },
+    "You may discard a Treasure to bank its coin value plus 1.",
+  ),
+  play(
+    148,
+    "Bathhouse",
+    5,
+    { draw: 2, actions: 1 },
+    "If your bank is empty, bank 1 coin.",
+  ),
+  play(
+    149,
+    "Patron",
+    5,
+    { actions: 1, bank: 1 },
+    "If you have 3 or more banked coins, +2 Cards.",
+  ),
+  voyage(150, "Astrolabe", 6, { draw: 2, actions: 1 }, { bank: 2 }),
+  wealth(151, "Star Ruby", 7, 3, 0, "Bank 2 coins when you buy this."),
+  wealth(
+    152,
+    "Moon Palace",
+    6,
+    0,
+    0,
+    "3 VP plus 1 VP per 2 unspent banked coins, up to 6 VP total.",
+  ),
+  play(153, "Crescent Bay", 5, { actions: 1, bank: 1 }, "", 2),
 ];

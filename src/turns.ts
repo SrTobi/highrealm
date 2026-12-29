@@ -5,6 +5,8 @@ export type TurnActivity = {
   played: string[];
   arrivals: string[];
   tokens: number;
+  banked: number;
+  withdrawn: number;
   bought: string[];
   discarded: string[];
   cleanup: string[];

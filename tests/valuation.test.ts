@@ -26,8 +26,8 @@ function turn(
   return { g, p, play, value };
 }
 
-test("all 100 Kingdom piles have purchase evaluations, including in an empty deck", () => {
-  assert.equal(kingdom.length, 100);
+test("all 140 Kingdom piles have purchase evaluations, including in an empty deck", () => {
+  assert.equal(kingdom.length, 140);
   const { g, p } = turn(["Copper"]);
   for (const name of kingdom) {
     g.prompt = {

@@ -6,6 +6,7 @@ import {
   cards,
   presets,
   kingdom,
+  sets,
   base,
   veiledCourt,
   tides,
@@ -31,8 +32,11 @@ test("every card has unique local art and every preset has ten valid Kingdom pil
   assert.equal(veiledCourt.length, 26);
   assert.equal(tides.length, 25);
   assert.equal(goldenAge.length + royalSupply.length, 25);
-  assert.equal(kingdom.length, 100);
-  assert.equal(new Set(Object.values(cards).map((c) => c.art)).size, 109);
+  assert.equal(sets.Wildwood.length, 20);
+  assert.equal(sets["Moonlit Bazaar"].length, 20);
+  assert.equal(kingdom.length, 140);
+  assert.equal(new Set(kingdom).size, kingdom.length);
+  assert.equal(new Set(Object.values(cards).map((c) => c.art)).size, 149);
   for (const c of Object.values(cards))
     assert.ok(existsSync("public/art/" + c.art + ".webp"));
   for (const list of Object.values(presets)) {

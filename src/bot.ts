@@ -25,6 +25,7 @@ export function botMove(g: Game, policy?: Policy, random = Math.random) {
   const money = h.reduce(
     (n, t) => n + (treasure(t) ? cards[t].coins : 0),
     g.coins +
+      p.bank +
       (h.includes("Silver") && !p.played.includes("Silver") ? g.merchants : 0),
   );
   const useful = (c: string) =>
@@ -56,6 +57,7 @@ export function botMove(g: Game, policy?: Policy, random = Math.random) {
     if (!b) return 0;
     return (
       ((b.coins ?? 0) +
+        (b.bank ?? 0) * 1.15 +
         (b.draw ?? 0) * 1.3 +
         (b.actions ?? 0) * (terminals > villages ? 0.95 : 0.35) +
         (b.buys ?? 0) * 0.35 +
@@ -72,9 +74,21 @@ export function botMove(g: Game, policy?: Policy, random = Math.random) {
         ? 101
         : 22;
     // Include cross-card scoring, e.g. a new Treasure type for each Victory Arch.
-    if (["Victory Arch", "Laurels", "Coral Garden"].includes(c)) {
-      const points = score({ ...p, hand: [...h, c] }) - score(p);
-      if (!points) return -1;
+    if (
+      [
+        "Victory Arch",
+        "Laurels",
+        "Coral Garden",
+        "Wild Meadow",
+        "Elder Tree",
+        "Moon Palace",
+      ].includes(c)
+    ) {
+      const withdrawal =
+        kind === "buy" ? Math.max(0, g.cost(c) - money + p.bank) : 0;
+      const points =
+        score({ ...p, bank: p.bank - withdrawal, hand: [...h, c] }) - score(p);
+      if (points<=0) return -1;
       return points >= 6
         ? points * 17
         : points * (close ? 15 : policy ? policy.weights.scoring : 3.1);
@@ -152,6 +166,7 @@ export function botMove(g: Game, policy?: Policy, random = Math.random) {
     if (cards[c].next) {
       const payoff =
         cards[c].coins +
+        (cards[c].bank ?? 0) * 1.15 +
         cards[c].draw +
         cards[c].actions +
         cards[c].buys * 0.35 +
@@ -273,6 +288,42 @@ export function botMove(g: Game, policy?: Policy, random = Math.random) {
   const play = (c: string) => {
     const others = actions.filter((n) => n !== c);
     const continues = others.some(keepsAction);
+    if (c === "Money Changer")
+      return h.includes("Copper") && income > 5 ? 15 : -1;
+    if (c === "Base Camp" && p.discard.some((n) => action(n) && !h.includes(n)))
+      return 23;
+    if (
+      c === "Silk Tent" &&
+      !p.bank &&
+      others.some((n) => cards[n].bank && keepsAction(n))
+    )
+      return 5;
+    if (c === "Bathhouse" && !p.bank) return 20;
+    if (c === "Minstrels") return p.bank ? 16 : 7;
+    if (
+      c === "Night Lamp" &&
+      !p.bank &&
+      others.some((n) => cards[n].bank && keepsAction(n))
+    )
+      return 4;
+    if (c === "Field Guide" || c === "Stone Circle" || c === "Moss Bridge") {
+      if (
+        others.some(
+          (n) =>
+            keepsAction(n) &&
+            !["Field Guide", "Stone Circle", "Moss Bridge"].includes(n),
+        )
+      )
+        return 6;
+      return c === "Moss Bridge" ? 20 : c === "Field Guide" ? 16 : 12;
+    }
+    if (c === "Ranger") return 14;
+    if (c === "Warden") return 10;
+    if (c === "Silk Trader" && h.some(treasure)) return 13;
+    if (c === "Royal Vault") return 9;
+    if (c === "Jeweler" && h.some((n) => treasure(n) && g.cost(n) >= 5))
+      return 11;
+    if (c === "Timber Mill" && new Set(h).size < h.length - 1) return 9;
     if (c === "Courtier") {
       const reveal = h.filter((n) => n !== c);
       if (!reveal.length) return h.length > 1 ? 6 : -1;
@@ -391,7 +442,7 @@ export function botMove(g: Game, policy?: Policy, random = Math.random) {
         policy &&
         !close &&
         p.turns < policy.weights.openingTurns &&
-        g.coins < 8 &&
+        money < 8 &&
         random() < policy.weights.exploration &&
         !only.some((n) => price(n) >= 40)
       ) {
@@ -399,16 +450,17 @@ export function botMove(g: Game, policy?: Policy, random = Math.random) {
         const choice = weighted(only, curious, 2.4, random, 12);
         if (curious(choice) > 0) return choice;
       }
+      // Keep savings for a future turn if the only upgrade is marginal.
+      const offer = (n: string) => {
+        const value = price(n);
+        if (!p.bank || close || value >= 40 || is(n, "Victory")) return value;
+        const spent = Math.max(0, g.cost(n) - g.coins);
+        return value - spent * 3;
+      };
       const t = policy
-        ? weighted(
-            only,
-            (n) => price(n),
-            policy.weights.temperature,
-            random,
-            10,
-          )
-        : best(only, price);
-      return price(t) > 0 ? t : "End turn";
+        ? weighted(only, offer, policy.weights.temperature, random, 10)
+        : best(only, offer);
+      return offer(t) > 0 ? t : "End turn";
     }
     case "gain":
       if (source === "Mine")
@@ -442,6 +494,13 @@ export function botMove(g: Game, policy?: Policy, random = Math.random) {
     case "swindle":
       return best(only, (t) => -price(t));
     case "discard":
+      if (source === "Silk Trader") {
+        const t = best(
+          only,
+          (n) => Number(n !== "Jade Cup") * 10 - cards[n].coins,
+        );
+        return t === "Jade Cup" || (t === "Silver" && g.merchants) ? "Done" : t;
+      }
       if (source === "Glassblower")
         return only.includes("Copper") ? "Copper" : "Done";
       if (source === "Fish Auction") return best(only, (t) => -useful(t));
@@ -460,7 +519,8 @@ export function botMove(g: Game, policy?: Policy, random = Math.random) {
     case "trade": {
       if (source === "Gem Cutter")
         return g.supply.Gold || close ? "Silver" : "Done";
-      if (source === "Coin Press") return income > 5 ? "Copper" : "Done";
+      if (source === "Coin Press" || source === "Money Changer")
+        return income > 5 ? "Copper" : "Done";
       if (source === "Lion Carver")
         return only.includes("Estate") ? "Estate" : "Done";
       if (source === "Mine") return mineTarget(only) ?? "Pass";

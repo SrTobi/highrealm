@@ -41,7 +41,103 @@ export function effectValue(
   const attacks = () => g.available.some((n) => is(n, "Attack"));
   const canGain = (cap: number, test: (n: string) => boolean) =>
     g.available.some((n) => g.cost(n) <= cap && test(n));
+  const variety = () => new Set(all).size / size;
+  const chain = () => Math.min(5, new Set(all.filter(keepsAction)).size);
+  const banking = () =>
+    !!p.bank ||
+    all.some(
+      (n) =>
+        cards[n].bank ||
+        cards[n].next?.bank ||
+        [
+          "Spice Stall",
+          "Brass Scales",
+          "Bathhouse",
+          "Silk Trader",
+          "Money Changer",
+          "Jeweler",
+          "Minstrels",
+        ].includes(n),
+    );
   switch (c) {
+    case "Red Fox":
+      return repeat(9 + 6 * variety());
+    case "Trail Scout":
+      return repeat(10 + (8 * all.filter(action).length) / size);
+    case "Berry Basket":
+      return terminal(8 + 5 * variety());
+    case "Moss Bridge":
+      return repeat((excess > 0 ? 12 : 7) + chain());
+    case "Herbalist":
+      return repeat(10 + Math.min(6, trashable()) * (1 - variety()), 4);
+    case "Royal Stag":
+      return repeat(12 + 7 * variety());
+    case "Base Camp":
+      return repeat(8 + Math.min(8, new Set(all.filter(action)).size * 2), 3);
+    case "Falcon":
+      return repeat(11 + 6 * variety());
+    case "Timber Mill":
+      return terminal(17 - 4 * variety());
+    case "Ranger":
+      return canGain(4, (n) => action(n) && n !== c && !all.includes(n))
+        ? repeat(15, 5)
+        : -1;
+    case "Hollow Oak":
+      return repeat(
+        10 +
+          6 * chance(victory) +
+          Math.min(3, new Set(all.filter(victory)).size),
+      );
+    case "Glasshouse":
+      return repeat(17 + 3 * variety(), 1);
+    case "Field Guide":
+      return repeat(10 + chain() * 1.8 * synergy);
+    case "Stone Circle":
+      return repeat(12 + chain() * 1.6 * synergy);
+    case "Tree Village":
+      return repeat((excess > 0 ? 16 : 11) + chain());
+    case "Warden":
+      return terminal(
+        canGain(5, (n) => !all.includes(n) && g.cost(n) >= 4) ? 19 : 9,
+      );
+    case "Amber":
+      return late ? 19 : 15;
+    case "Coin Pouch":
+      return g.prompt?.kind === "buy" && p.turns < 6 ? 8 : 1;
+    case "Fruit Seller":
+      return repeat(11);
+    case "Spice Stall":
+      return terminal(p.bank ? 10 : 15);
+    case "Night Lamp":
+      return repeat(banking() ? 16 : 9);
+    case "Money Changer":
+      return count("Copper") > 3 ? repeat(15, 4) : -1;
+    case "Silk Tent":
+      return repeat((banking() ? 17 : 7) + Number(excess > 0) * 3);
+    case "Brass Scales":
+      return repeat(11 + 7 * chance((n) => n === "Silver") * synergy);
+    case "Jeweler":
+      return terminal(
+        11 + 9 * chance((n) => is(n, "Treasure") && g.cost(n) >= 5),
+      );
+    case "Night Market":
+      return repeat(18, 1);
+    case "Minstrels":
+      return repeat(banking() ? 17 : 14);
+    case "Blue Urn":
+      return g.prompt?.kind === "buy" && !p.bank ? 17 : 12;
+    case "Royal Vault":
+      return terminal(17);
+    case "Silk Trader":
+      return repeat(11 + 6 * chance((n) => is(n, "Treasure")));
+    case "Bathhouse":
+      return repeat(p.bank ? 17 : 21, 1);
+    case "Patron":
+      return repeat(p.bank >= 2 ? 19 : banking() ? 15 : 12);
+    case "Star Ruby":
+      return g.prompt?.kind === "buy" ? 23 : 18;
+    case "Crescent Bay":
+      return late ? 30 : 14;
     case "Artisan":
       return terminal(
         14 +

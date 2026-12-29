@@ -1,6 +1,6 @@
 # Kingdom card audit
 
-Run `npm run --silent audit:ai` with Node 24 to produce JSON for the current bots. This snapshot compares the trained bots at `bb5ac33` with the retrained bots using the same Kingdoms, seat counts and starting seeds. The game engine is unchanged.
+This historical snapshot covers the first four sets. The current `npm run --silent audit:ai` command includes [Wildwood and Moonlit Bazaar](expansion-audit.md) and uses a larger schedule. This snapshot compares the trained bots at `bb5ac33` with the retrained bots using the same Kingdoms, seat counts and starting seeds. The game engine is unchanged.
 
 Each of 200 shuffled blocks deals all 100 Kingdom piles across ten games. That gives every card 200 appearances in 2,000 games with two to four bots. The script checks move legality, game completion and card conservation. See the [training guide](README.md) for separate tests of playing strength.
 
