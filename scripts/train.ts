@@ -36,7 +36,7 @@ export function compete(candidate: Policy, trials: Trial[]) {
   for (const { set, seed, opponent } of trials) {
     // Identical opening hands and starting seat, with the two policies swapped.
     for (const seat of [0, 1]) {
-      const g = new Game(["A", "B"], set, 0, seeded(seed));
+      const g = new Game(["A", "B"], set, 0, seeded(seed), false);
       const strategies =
         seat === 0 ? [candidate, opponent] : [opponent, candidate];
       const rolls = [seeded(seed ^ 0x19571), seeded(seed ^ 0x75315)];

@@ -23,6 +23,7 @@ function audit(sets: string[][]) {
       set,
       0,
       seeded(index + 83251),
+      false,
     );
     const bots = seats.map(({ personality: style }, i) => ({
       policy: { style: style!, weights: trained[style!] },
